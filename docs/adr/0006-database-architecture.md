@@ -1,14 +1,13 @@
 # ADR 0006: Database architecture
 
-- Status: accepted (Prompt 003; the coupon mapping was approved afterwards, DB-10)
+- Status: accepted
 - Date: 2026-12-11
 
 ## Context
 
 The Orders module needs a relational model for the catalogue, coupons, immutable order snapshots,
-payments, refunds, notifications, FX rates and idempotency. Later prompts implement the business
-transitions. This ADR fixes the persistence foundation they build on, and records which invariants
-PostgreSQL enforces and which remain the application's job.
+payments, refunds, notifications, FX rates and idempotency. This ADR records the model, and which
+invariants PostgreSQL enforces and which remain the application's job.
 
 ## Decision
 
@@ -271,7 +270,7 @@ Verified by PostgreSQL, and covered by `tests/integration/schema-constraints.int
 - One rate per provider and pair.
 - Unique idempotency key per operation, with coherent completion.
 
-Left to transactional application logic (later prompts):
+Left to transactional application logic, and covered by the integration tests:
 
 - Cross-row arithmetic:
   - order totals equal the sum of their lines;
@@ -293,7 +292,7 @@ Left to transactional application logic (later prompts):
 
 - **Source:** no supplied Fena records exist in the repository; the assessment brief defines only
   their shape. `packages/db/seed/seed-data/synthetic` therefore holds clearly labelled synthetic
-  fixtures covering every case Prompt 003 lists.
+  fixtures covering every case the brief describes (DAT-01).
 - **Command:** `bun run db:seed` (or `node dist/seed.mjs` in the worker image). Set
   `SEED_DATA_DIR` to load a directory with the same `customers.json`/`products.json` shape instead.
 - **Validation:** the planner validates every record before writing anything. It rejects:
@@ -306,10 +305,10 @@ Left to transactional application logic (later prompts):
   - conflicting definitions of one normalized coupon code.
 
   It reports every problem and writes nothing.
-- **Coupon mapping (approved, DB-10):** customer-attached coupons become global coupons keyed by
+- **Coupon mapping (CPN-01):** customer-attached coupons become global coupons keyed by
   uppercase normalized code. Identical definitions from several customers merge into one coupon.
   Differing definitions are a conflict, never resolved silently. The source's coupon-to-customer
-  association is not stored, because the approved model has no per-customer entitlement.
+  association is not stored, because the model has no per-customer entitlement.
 - **Writes:** one transaction inserts with `ON CONFLICT DO NOTHING`. Repeated runs never reset
   inventory, counters, orders or financial records. A database coupon whose definition differs
   from the seed, or an email collision with an existing customer, rolls the whole run back.
@@ -331,16 +330,14 @@ described in ADR 0009.
 - **Generation:** Drizzle Kit generates the SQL. The worker's `migrate` entry point
   (`bun run db:migrate`, or the Compose `migrate` service) applies it, followed by pg-boss queue
   provisioning.
-- **Upgrades:** a foundation database (empty Drizzle journal plus pg-boss) upgrades in place, and
-  queued jobs survive (`tests/integration/database-migrations.int.test.ts`).
-- **History:** applied migrations are never edited. Later changes are new migrations:
-  - `20261211094558_coupon_code_format` (Prompt 005.1) adds `coupons_code_format_check`. Every
-    existing development code already conformed, so it applies without touching data.
+- **Upgrades:** a database with only the pg-boss schema and an empty Drizzle journal upgrades in
+  place, and queued jobs survive (`tests/integration/database-migrations.int.test.ts`).
+- **History:** applied migrations are never edited; changes are new migrations, such as
+  `20261211094558_coupon_code_format`, which adds `coupons_code_format_check`.
 - **Tested versions:** `drizzle-orm` and `drizzle-kit` are pinned to exactly
-  `1.0.0-rc.5-ab785fc`, the build every test and migration ran on.
-  - The earlier `^1.0.0-rc.6` range resolved to it. Semver sorts the alphanumeric prerelease
-    identifier `5-ab785fc` above the numeric `6`.
-  - Upgrading is a separate, approved change.
+  `1.0.0-rc.5-ab785fc`, the build every test and migration ran on. A `^1.0.0-rc.6` range would
+  resolve to it too, because semver sorts the alphanumeric prerelease identifier `5-ab785fc` above
+  the numeric `6`.
 - **Precision:** FX rates are unconstrained `numeric`, so any number of digits is stored exactly.
   Up to 64 are accepted from the provider; ADR 0008 has the round-trip test.
 
@@ -351,8 +348,8 @@ described in ADR 0009.
   - `order_items.currency`;
   - `refund_requests.payment_status`;
   - unique keys on `orders` and `payment_attempts` that exist only as foreign-key targets.
-- Every write path must still uphold the application invariants above in one transaction. Later
-  prompts need concurrency tests for them.
+- Every write path must still uphold the application invariants above in one transaction, and
+  the concurrency tests check them against real PostgreSQL.
 - `bigint` money means API serialization must be explicit.
 
 ## Known limitations

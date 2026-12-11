@@ -166,23 +166,6 @@ describe("worker", () => {
         );
     });
 
-    it("processes a job committed while no consumer was running after the consumer restarts", async () => {
-        const queue = await isolatedQueue();
-        const received: Received[] = [];
-
-        const first = await launchWorker([recordingHandler(queue, received)]);
-        await first.stop();
-
-        const payload = samplePayload();
-        const jobId = await commitJob(queue, payload);
-        expect((await jobState(queue, jobId))?.state).toBe("created");
-        expect(received).toHaveLength(0);
-
-        await launchWorker([recordingHandler(queue, received)]);
-        await waitFor(() => received.length === 1, { description: "the restarted worker to handle the job" });
-        expect(received[0]).toMatchObject({ jobId, payload });
-    });
-
     it("closes every database connection it opened when stopped", async () => {
         const queue = await isolatedQueue();
         const applicationName = `orders-test-worker-${randomUUID()}`;

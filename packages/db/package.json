@@ -59,9 +59,7 @@
     },
     "scripts": {
         "typecheck": "tsc --noEmit",
-        "db:generate": "bunx drizzle-kit generate",
-        "db:migrate": "bunx drizzle-kit migrate",
-        "dev": "docker-compose up"
+        "db:generate": "bunx drizzle-kit generate"
     },
     "dependencies": {
         "@orders/domain": "workspace:*",

@@ -31,8 +31,6 @@ process (`apps/worker`). No Redis or other broker.
 
 ## Job failure policy
 
-Added after Prompt 001.1.
-
 - **Payload envelope:** every job's data is `{ version, payload }`. `version` comes from the queue
   definition (`defineQueue({ name, version, payload, options })`). `enqueue` writes it, and the
   worker reads it with `readJobData`.
@@ -56,8 +54,8 @@ Added after Prompt 001.1.
   personal data. The worker logs the same fields and marks the processing span as an error.
 - **Retention:** failed jobs stay inspectable until the queue's `deleteAfterSeconds` has passed.
   Inspect them with `findJobs(queue, { id })` or the `pgboss.job` table. The business queues
-  (`order.expire`, `notification.deliver`, `refund.process`) keep them for 30 days, the sweeps for
-  a day and `diagnostic.ping` for an hour. pg-boss applies the same setting to completed jobs.
+  (`order.expire`, `notification.deliver`, `refund.process`) keep them for 30 days and the sweeps
+  for a day. pg-boss applies the same setting to completed jobs.
   Each job keeps the retention its queue had when it was sent, so a change applies to new jobs.
 
 ### Consequences

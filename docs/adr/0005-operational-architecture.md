@@ -110,8 +110,8 @@ failing step fails the run:
 
 ## Consequences
 
-- **Single migration runner:** the `drizzle-kit migrate` CLI is no longer part of `db:migrate`.
-  Both runners use the same files and journal table, and `drizzle-kit generate` still produces
+- **Single migration runner:** `db:migrate` uses the `drizzle-orm` migrator, not the `drizzle-kit
+  migrate` CLI. Both use the same files and journal table, and `drizzle-kit generate` produces
   migrations.
 - **Images:**
   - The API and worker images are about 300 MB. Most of that is the Node base image and production

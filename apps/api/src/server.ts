@@ -26,14 +26,12 @@ const app = new Elysia({ adapter: node() })
     .use(
         cors({
             origin: env.CLIENT_URL,
-            methods: ["GET", "POST", "PATCH", "DELETE", "PUT", "OPTIONS"],
-            credentials: true,
+            methods: ["GET", "POST"],
             exposeHeaders: ["x-trace-id"],
         }),
     )
     .onError(handleThrownError)
-    // CSRF: SameSite=Lax alone doesn't cover same-site subdomains. Browsers always send Origin on
-    // these methods, so a missing one means a non-browser client, which CSRF can't come from.
+    // Browsers always send Origin on these methods, so a missing one means a non-browser client.
     .onRequest(function rejectCrossOriginWrites({ request, set }) {
         if (!UNSAFE_METHODS.has(request.method)) return;
 

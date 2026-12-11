@@ -5,8 +5,8 @@
 
 ## Context
 
-The assessment requires the backend to run on Node.js and TypeScript. The repository started from
-a Bun-runtime foundation (Bun SQL, `bun --watch`, `bun build --target bun`).
+The assessment requires the backend to run on Node.js and TypeScript. The starter template ran on
+Bun (Bun SQL, `bun --watch`, `bun build --target bun`).
 
 ## Decision
 

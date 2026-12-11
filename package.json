@@ -17,7 +17,7 @@
         "lint:check": "oxlint --deny-warnings",
         "fix": "oxfmt && oxlint --fix",
         "knip": "knip",
-        "sherif": "bunx sherif@latest",
+        "sherif": "sherif",
         "test": "vitest run --project unit",
         "test:integration": "vitest run --project integration",
         "test:smoke": "bash tests/smoke/compose-smoke.sh",
@@ -32,6 +32,7 @@
         "lint-staged": "^17.7.0",
         "oxfmt": "^0.82.0",
         "oxlint": "^1.97.0",
+        "sherif": "^1.13.0",
         "turbo": "^2.11.14",
         "typescript": "^7.0.2",
         "vitest": "^5.1.2"

@@ -1,9 +1,8 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "ignoreBinaries": ["docker-compose"],
     "workspaces": {
         "apps/web": {
-            "entry": ["src/routes/**/*.tsx", "src/components/**/*.tsx", "src/api/contract.check.ts"]
+            "entry": ["src/api/contract.check.ts"]
         }
     }
 }

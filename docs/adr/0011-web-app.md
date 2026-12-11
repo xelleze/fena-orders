@@ -1,6 +1,6 @@
 # ADR 0011: Web app
 
-- Status: accepted (Prompt 008; server clock added in Prompt 009)
+- Status: accepted
 - Date: 2026-12-11
 
 ## Context
@@ -65,7 +65,7 @@ TanStack Query polls instead of using a push channel:
 ### Layout and accessibility
 
 - One responsive layout for phones and desktops. Playwright runs every journey on Desktop Chrome
-  and a Pixel 7 viewport (QA-02).
+  and a Pixel 7 viewport.
 - Semantic landmarks and headings, labelled regions, `role="timer"` and `role="status"` for live
   information, visible focus, and dialogs that trap focus (Base UI).
 

@@ -3,7 +3,6 @@ export const ErrorCode = {
     FOREIGN_KEY: "FOREIGN_KEY",
     NOT_NULL: "NOT_NULL",
     CHECK_CONSTRAINT: "CHECK_CONSTRAINT",
-    UNAUTHORIZED: "UNAUTHORIZED",
     FORBIDDEN: "FORBIDDEN",
     VALIDATION: "VALIDATION",
     DB_ERROR: "DB_ERROR",
@@ -72,24 +71,6 @@ export class AppError<C extends ErrorCodeValue = ErrorCodeValue> extends Error {
     }
 }
 
-export function trySync<T, E>(op: () => T, onError: (error: unknown) => E): ResultValue<T, E> {
-    try {
-        return Result.ok(op());
-    } catch (error) {
-        return Result.err(onError(error));
-    }
-}
-
-export function createTry<E>(onError: (error: unknown) => E) {
-    return <T>(op: () => T): ResultValue<T, E> => {
-        try {
-            return Result.ok(op());
-        } catch (error) {
-            return Result.err(onError(error));
-        }
-    };
-}
-
 export class NotFoundError extends AppError<typeof ErrorCode.NOT_FOUND> {
     override readonly name = "NotFoundError";
 
@@ -104,14 +85,5 @@ export class InvalidInputError extends AppError<typeof ErrorCode.VALIDATION> {
 
     constructor(message: string) {
         super(ErrorCode.VALIDATION, message);
-    }
-}
-
-/** The actor can see the target, but isn't allowed to perform the action. */
-export class ForbiddenError extends AppError<typeof ErrorCode.FORBIDDEN> {
-    override readonly name = "ForbiddenError";
-
-    constructor() {
-        super(ErrorCode.FORBIDDEN, "You don't have permission to do this.");
     }
 }

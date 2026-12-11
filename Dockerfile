@@ -21,7 +21,6 @@ COPY packages/application/package.json packages/application/
 COPY packages/db/package.json packages/db/
 COPY packages/domain/package.json packages/domain/
 COPY packages/errors/package.json packages/errors/
-COPY packages/id/package.json packages/id/
 COPY packages/providers/package.json packages/providers/
 COPY packages/queue/package.json packages/queue/
 COPY packages/telemetry/package.json packages/telemetry/

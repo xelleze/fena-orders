@@ -1,6 +1,6 @@
 # ADR 0009: Orders, payments and expiration
 
-- Status: accepted (Prompt 006)
+- Status: accepted
 - Date: 2026-12-11
 
 ## Context
@@ -80,7 +80,7 @@ Expiration also takes the order first and then the customer, so the two never de
 
 ### API process
 
-The API now owns a pg-boss producer for enqueueing. It starts in the background after the server
+The API owns a pg-boss producer for enqueueing. It starts in the background after the server
 listens, and again on first use if needed. Order creation answers 503 while it cannot start, and
 the rest of the API keeps serving.
 

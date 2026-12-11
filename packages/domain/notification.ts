@@ -4,5 +4,5 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const NOTIFICATION_STATUSES = ["pending", "processing", "sent", "failed"] as const;
 export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
 
-/** The initial attempt plus four retries, per execution cycle (NOT-06). */
+/** The initial attempt plus four retries, per execution cycle (NOT-04). */
 export const MAX_NOTIFICATION_ATTEMPTS = 5;

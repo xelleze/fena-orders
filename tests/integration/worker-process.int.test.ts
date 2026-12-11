@@ -1,7 +1,8 @@
 import { createDatabase, type Database } from "@orders/db";
 import { inTransaction } from "@orders/db/transaction";
 import { Result } from "@orders/errors";
-import { createQueueClient, diagnosticPingQueue, enqueue, type QueueClient } from "@orders/queue";
+import { createQueueClient, enqueue, orderExpirationQueue, type QueueClient } from "@orders/queue";
+import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
     killIfRunning,
@@ -84,19 +85,18 @@ describe("worker process", () => {
         expect(worker.logs.map((line) => line.msg)).not.toContain("worker started");
     });
 
-    async function commitPing(message: string) {
-        const payload = { message, sentAt: new Date().toISOString() };
+    async function commitJob() {
         const result = await inTransaction(database.db, async (tx) =>
-            Result.ok(await enqueue(producer, tx, diagnosticPingQueue, payload)),
+            Result.ok(await enqueue(producer, tx, orderExpirationQueue, { orderId: randomUUID() })),
         );
         if (!result.ok) throw result.error;
-        return { jobId: result.value, payload };
+        return result.value;
     }
 
     function completedJob(jobId: string) {
         return waitFor(
             async () => {
-                const [job] = await producer.findJobs(diagnosticPingQueue.name, { id: jobId });
+                const [job] = await producer.findJobs(orderExpirationQueue.name, { id: jobId });
                 return job?.state === "completed" && job;
             },
             { description: `job ${jobId} to complete` },
@@ -122,14 +122,14 @@ describe("worker process", () => {
         async (method) => {
             const worker = await startWorkerProcess();
 
-            const { jobId, payload } = await commitPing(`shutdown via ${method}`);
+            const jobId = await commitJob();
             const job = await completedJob(jobId);
-            expect(job.output).toMatchObject({ echo: payload });
+            expect(job.output).toEqual({ expired: 0 });
 
             const completedLog = worker.logs.find((line) => line.msg === "job completed" && line.jobId === jobId);
             expect(completedLog).toMatchObject({
                 service: "orders-worker",
-                queue: diagnosticPingQueue.name,
+                queue: orderExpirationQueue.name,
                 trace_id: expect.stringMatching(/^[0-9a-f]{32}$/u),
                 span_id: expect.stringMatching(/^[0-9a-f]{16}$/u),
             });
@@ -145,13 +145,13 @@ describe("worker process", () => {
         const first = await startWorkerProcess();
         await stopAndExpectCleanExit(first, method);
 
-        const { jobId, payload } = await commitPing("committed while stopped");
-        const [queued] = await producer.findJobs(diagnosticPingQueue.name, { id: jobId });
+        const jobId = await commitJob();
+        const [queued] = await producer.findJobs(orderExpirationQueue.name, { id: jobId });
         expect(queued?.state).toBe("created");
 
         const second = await startWorkerProcess();
         const job = await completedJob(jobId);
-        expect(job.output).toMatchObject({ echo: payload });
+        expect(job.output).toEqual({ expired: 0 });
 
         await stopAndExpectCleanExit(second, method);
     });

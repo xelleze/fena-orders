@@ -1,13 +1,13 @@
 # ADR 0008: Pricing engine and FX
 
-- Status: accepted (Prompt 005; corrected in Prompt 005.1)
+- Status: accepted
 - Date: 2026-12-11
 
 ## Context
 
 Checkout needs one authoritative calculation of what a customer would pay: price resolution across
 GBP and EUR, coupons, shipping and VAT. The calculation must be exact, deterministic and
-reproducible later, when an order is created (Prompt 006). Prices in the other currency need a
+reproducible later, when an order is created. Prices in the other currency need a
 GBP/EUR rate, which must work offline by default and come from a live provider only when chosen.
 
 ## Decision
@@ -139,11 +139,9 @@ check constraints. A generated-input test asserts them.
   keys are sorted, there is no whitespace, `bigint`s are decimal strings, and anything other than
   plain data is rejected.
 - **Versions:**
-  - `v1` (Prompt 005) is retired.
-  - `v2` adds `pricingAlgorithm`, the `PRICING_ALGORITHM_VERSION` constant (now `2`, for
-    zero-benefit coupons). Bump it whenever a rule changes what the same inputs cost. Bump the
-    prefix whenever the canonical format changes.
-  - No `v1` fingerprint was ever persisted, so nothing needs migrating.
+  - The prefix is the canonical format's version; bump it whenever the format changes.
+  - `pricingAlgorithm`, the `PRICING_ALGORITHM_VERSION` constant, is part of the hashed data. Bump
+    it whenever a rule changes what the same inputs cost.
 - **Included:** the fingerprint and pricing-algorithm versions and the customer ID; country and currency; the VAT and shipping
   policy; and lines (product ID, quantity, unit price, price kind, source currency and price,
   canonical rate text, direction, subtotal, per-coupon entries, discount, net, VAT, total).
@@ -159,8 +157,8 @@ check constraints. A generated-input test asserts them.
   - Quantity, source and explicit price, rate, country, applied and ignored coupons each change it.
   - Provider, observation time and product names do not.
 - **Not a credential:** it is an integrity check that anyone can recompute from the same inputs.
-  It is not a secret, a signature or an authorization token. Comparing it at order creation is
-  Prompt 006.
+  It is not a secret, a signature or an authorization token. Order creation compares it
+  ([ADR 0009](0009-orders-and-payments.md)).
 
 ### API
 
@@ -174,7 +172,7 @@ check constraints. A generated-input test asserts them.
   - Each product gains a `displayPrice`: either `available` (with the unit price and conversion
     metadata or `null`) or `unavailable` (`no_price` or `fx_unavailable`).
   - An FX failure never fails the catalogue.
-- **New error codes**, in the existing `{ code, message }` body:
+- **Error codes**, in the standard `{ code, message }` body:
 
   | Status | Codes |
   |---|---|
@@ -193,11 +191,11 @@ check constraints. A generated-input test asserts them.
 
 ## Consequences
 
-- **Prompt 006** can recompute and compare the fingerprint, and persist the breakdown as-is. The
-  breakdown already has the shape of the order and line snapshot.
+- **Orders** recompute and compare the fingerprint, and persist the breakdown as-is: it already
+  has the shape of the order and line snapshot.
 - **Coupon codes** are matched with JS `toUpperCase()` against PostgreSQL `upper()`. The ASCII
   policy, plus `coupons_code_format_check` (migration `20261211094558_coupon_code_format`), keeps
-  the two equal. Existing development codes already conformed.
+  the two equal.
 - **Error details:** an error does not identify which product or coupon caused it, because the
   `{ code, message }` body has no details field.
 - **Zero-benefit coupons** are never applied, so they are never redeemed.

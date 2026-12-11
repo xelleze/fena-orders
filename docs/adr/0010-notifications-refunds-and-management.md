@@ -1,6 +1,6 @@
 # ADR 0010: Notifications, refunds and order management
 
-- Status: accepted (Prompt 007, with the lead's corrections)
+- Status: accepted
 - Date: 2026-12-11
 
 ## Context
@@ -38,7 +38,7 @@ for refunds. Both queues use the pg-boss `exclusive` policy, with the singleton 
 
 ### Retries and recovery
 
-- **Policy:** five attempts per cycle for both workloads (NOT-06; approved for refunds).
+- **Policy:** five attempts per cycle for both workloads (NOT-04, REF-05).
   - pg-boss schedules retries with exponential backoff from 30 s, with jitter and a 15-minute cap.
   - The row's `attempt_count` is the authority. pg-boss allows more retries, which only absorb runs
     that failed before claiming, such as a database outage.

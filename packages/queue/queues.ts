@@ -16,13 +16,6 @@ export function defineQueue<Payload extends object>(definition: QueueDefinition<
 
 export type PayloadOf<Q> = Q extends QueueDefinition<infer Payload> ? Payload : never;
 
-export const diagnosticPingQueue = defineQueue({
-    name: "diagnostic.ping",
-    version: 1,
-    payload: type({ message: "string", sentAt: "string" }),
-    options: { retryLimit: 3, retryBackoff: true, retryDelay: 1, deleteAfterSeconds: 3_600 },
-});
-
 /** pg-boss has one retention setting for completed and failed jobs, so both are kept for 30 days. */
 const BUSINESS_JOB_RETENTION_SECONDS = 30 * 24 * 60 * 60;
 
@@ -96,7 +89,6 @@ export const refundRecoveryQueue = defineQueue({
 });
 
 export const applicationQueues: readonly QueueDefinition[] = [
-    diagnosticPingQueue,
     orderExpirationQueue,
     overdueOrdersSweepQueue,
     notificationDeliveryQueue,

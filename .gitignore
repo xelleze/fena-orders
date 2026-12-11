@@ -3,7 +3,9 @@ node_modules
 .env
 .env*.local
 .turbo
+.tanstack
 dist
+*.log
 
 # Playwright
 tests/e2e/.results

@@ -1,13 +1,13 @@
 # ADR 0007: API conventions
 
-- Status: accepted (Prompt 004)
+- Status: accepted
 - Date: 2026-12-11
 
 ## Context
 
-The catalogue and customer-identification endpoints are the first business APIs. Later endpoints
-should follow the same layering, validation, error, pagination and serialization rules, so this ADR
-records them once.
+Every endpoint follows the same layering, validation, error, pagination and serialization rules,
+so this ADR records them once. The endpoints themselves are listed in the
+[API reference](../api.md).
 
 ## Decision
 
@@ -31,14 +31,6 @@ records them once.
   `.use()`. The API serves routes at the root (`/products`).
 - **The `/api` prefix:** the web origin exposes them under `/api`. Vite and nginx strip that prefix
   before proxying, as for `/health`.
-- **Endpoints:**
-
-  | Method and path | Purpose |
-  |---|---|
-  | `GET /products` | Paginated catalogue, optional `category`, `limit` and `cursor` |
-  | `GET /products/:id` | One product, in the listing's representation |
-  | `POST /customers/identify` | Look up a customer by email; body `{ "email": "…" }` |
-  | `POST /checkout/preview` | Price a prospective order ([ADR 0008](0008-pricing-and-fx.md)) |
 
 ### Validation
 
@@ -63,7 +55,8 @@ The body is always the existing `ApiError` shape, `{ "code": "…", "message": "
 | 500 | `INTERNAL` | Anything unexpected, including database errors and unrepresentable stored data. The message is fixed |
 | 503 | `SERVICE_UNAVAILABLE` | Database connection failures and transient SQLSTATEs |
 
-Prompt 005 added business-specific 422 codes and a 503 `FX_UNAVAILABLE`; ADR 0008 lists them.
+Business rules add their own codes, such as 409 `ORDER_EXPIRED` and 503 `FX_UNAVAILABLE`; the
+[API reference](../api.md) lists them all.
 
 - **Transient SQLSTATEs (503):** class `08`, `53300`, `57P01`–`57P03`, `40001` and `40P01`.
 - **Schema-failure messages:** they name only the offending fields ("Invalid value for limit."), never
@@ -75,8 +68,8 @@ Prompt 005 added business-specific 422 codes and a 503 `FX_UNAVAILABLE`; ADR 000
 
 ### Pagination
 
-- **Ordering:** cursor pagination in ascending product `id` order, using the database collation. The
-  primary-key index serves it.
+- **Ordering:** products page in ascending `id` order, using the database collation and the
+  primary-key index. Orders page newest first by their UUIDv7 id.
 - **Cursor:** opaque. It is the unpadded base64url of the last returned id. A cursor that isn't
   canonical base64url of non-blank UTF-8, or that is longer than 1,024 characters, gets a 422.
 - **Page size:** `limit` defaults to 20 and must be an integer from 1 to 100.

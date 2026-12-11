@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +7,6 @@ import { createDatabase } from "@orders/db";
 import {
     applicationQueues,
     createQueueClient,
-    diagnosticPingQueue,
     notificationDeliveryQueue,
     orderExpirationQueue,
     provisionQueues,
@@ -18,7 +18,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnService, waitForExit, WORKER_DIRECTORY } from "../support/processes";
-import { createScratchDatabase } from "../support/test-database";
+import { createScratchDatabase, TEST_DATABASE_URL } from "../support/test-database";
 
 const MIGRATIONS_DIRECTORY = fileURLToPath(new URL("../../packages/db/migrations", import.meta.url));
 
@@ -42,7 +42,7 @@ const BUSINESS_TABLES = [
 async function runMigration(connectionString: string) {
     const migration = spawnService(WORKER_DIRECTORY, "src/migrate.ts", { DATABASE_URL: connectionString });
     const { code } = await waitForExit(migration, 60_000);
-    return { code, stderr: migration.stderr.join("") };
+    return { code, messages: migration.logs.map((line) => line.msg), stderr: migration.stderr.join("") };
 }
 
 async function withClient<T>(connectionString: string, fn: (client: Client) => Promise<T>) {
@@ -129,23 +129,34 @@ describe("database migrations", () => {
 
         const second = await runMigration(connectionString);
         expect(second.code, second.stderr).toBe(0);
+        expect(second.messages).toEqual(["database migrations applied", "queues provisioned"]);
         expect(await inspect(connectionString)).toEqual(migrated);
     });
 
-    it("upgrades a database created by the foundation release without disturbing queued jobs", async () => {
-        const connectionString = await scratch("foundation");
-        const emptyMigrations = await mkdtemp(join(tmpdir(), "orders-foundation-"));
+    it("exits non-zero when the database cannot be migrated", async () => {
+        const missing = new URL(TEST_DATABASE_URL);
+        missing.pathname = "/orders_missing_test";
+
+        const run = await runMigration(missing.toString());
+
+        expect(run.code).toBe(1);
+        expect(run.messages).toEqual(["migration failed"]);
+    });
+
+    it("upgrades a database that has only the queue schema without disturbing queued jobs", async () => {
+        const connectionString = await scratch("queue-only");
+        const emptyMigrations = await mkdtemp(join(tmpdir(), "orders-empty-migrations-"));
         cleanups.push(() => rm(emptyMigrations, { recursive: true, force: true }));
 
-        const foundation = createDatabase({
+        const queueOnly = createDatabase({
             connectionString,
             maxConnections: 1,
-            applicationName: "orders-test-foundation",
+            applicationName: "orders-test-queue-only",
         });
         try {
-            await migrate(foundation.db, { migrationsFolder: emptyMigrations });
+            await migrate(queueOnly.db, { migrationsFolder: emptyMigrations });
         } finally {
-            await foundation.close();
+            await queueOnly.close();
         }
         await provisionQueues({ connectionString, queues: applicationQueues });
 
@@ -157,10 +168,7 @@ describe("database migrations", () => {
         });
         await producer.start();
         try {
-            await producer.send(
-                diagnosticPingQueue.name,
-                toJobData(diagnosticPingQueue, { message: "queued before upgrade", sentAt: new Date(0).toISOString() }),
-            );
+            await producer.send(orderExpirationQueue.name, toJobData(orderExpirationQueue, { orderId: randomUUID() }));
         } finally {
             await producer.stop({ graceful: false });
         }
@@ -188,7 +196,7 @@ describe("database migrations", () => {
         expect(after.indexes).toEqual(expected.indexes);
     });
 
-    it("updates the options of queues provisioned by an earlier release and keeps their jobs", async () => {
+    it("updates the options of queues provisioned with older settings and keeps their jobs", async () => {
         const connectionString = await scratch("queue-upgrade");
         const first = await runMigration(connectionString);
         expect(first.code, first.stderr).toBe(0);

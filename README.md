@@ -34,7 +34,7 @@ retries and recovery.
 | 5 Infrastructure        | API, worker and migrations are separate processes that scale independently. A PostgreSQL-backed job queue commits jobs in the same transaction as the change that needs them ([architecture](docs/architecture.md))                                                               |
 | 8.2–8.7 Deliverables    | Setup and walkthrough below; [architecture](docs/architecture.md); [ADRs](docs/adr/) and [assumptions](docs/business-requirements.md); [tests](#tests); [production readiness](docs/production-readiness.md); [AI use](docs/ai-assisted-development.md)                           |
 
-**Beyond the brief**, approved as extensions: multiple stacking coupons, FX conversion when a
+**Beyond the brief:** multiple stacking coupons, FX conversion when a
 product has no price in the order's currency, a flat shipping fee with free-shipping thresholds,
 and refund confirmation emails.
 

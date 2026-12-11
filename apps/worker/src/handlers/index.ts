@@ -1,7 +1,6 @@
 import type { RefundProvider } from "@orders/application/refunds";
 import { simulatedRefundProvider } from "@orders/providers/simulated-refunds";
 import type { JobHandler } from "../worker";
-import { diagnosticPingHandler } from "./diagnostic-ping";
 import { notificationDeliveryHandler, notificationRecoveryHandler } from "./notifications";
 import {
     DEFAULT_SWEEP_BATCH_SIZE,
@@ -22,7 +21,6 @@ export type HandlerOptions = {
 export function createHandlers(options: HandlerOptions = {}): readonly JobHandler[] {
     const timeoutMs = options.providerTimeoutMs ?? DEFAULT_PROVIDER_TIMEOUT_MS;
     return [
-        diagnosticPingHandler as JobHandler,
         orderExpirationHandler as JobHandler,
         overdueOrdersSweepHandler(options.sweepBatchSize ?? DEFAULT_SWEEP_BATCH_SIZE) as JobHandler,
         notificationDeliveryHandler(timeoutMs) as JobHandler,

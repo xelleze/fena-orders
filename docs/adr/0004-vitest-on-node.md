@@ -11,12 +11,12 @@
   `integration` (`tests/integration/*.int.test.ts`).
 - Integration tests use **real PostgreSQL and pg-boss**, never mocks, for transactional and
   worker guarantees.
-- **Risk-based coverage** (round 8):
+- **Risk-based coverage:**
   - Tests target money, concurrency, persistence and failure paths.
   - Concurrency is verified against real PostgreSQL.
   - There is no global coverage percentage.
   - Mutation spot checks confirm that key tests fail when the rule they guard is broken.
-- **End-to-end** (later prompt): Playwright with Chromium, in desktop and mobile configurations.
+- **End-to-end:** Playwright with Chromium, in desktop and mobile configurations (`tests/e2e`).
 
 ## Isolation and safety
 

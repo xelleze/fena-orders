@@ -17,10 +17,9 @@ const INVALID_JSON_ERROR: ApiError = {
 };
 
 // A literal union, so Eden types these responses as errors rather than widening every route's data.
-type ErrorHttpStatus = 401 | 403 | 404 | 409 | 422 | 500 | 503;
+type ErrorHttpStatus = 403 | 404 | 409 | 422 | 500 | 503;
 
 const DEFAULT_HTTP_STATUS: Partial<Record<ErrorCodeValue, ErrorHttpStatus>> = {
-    [ErrorCode.UNAUTHORIZED]: 401,
     [ErrorCode.FORBIDDEN]: 403,
     [ErrorCode.NOT_FOUND]: 404,
     [ErrorCode.FOREIGN_KEY]: 404,
@@ -50,7 +49,6 @@ const DEFAULT_HTTP_STATUS: Partial<Record<ErrorCodeValue, ErrorHttpStatus>> = {
 const PUBLIC_UNAVAILABLE_CODES = new Set<ErrorCodeValue>([ErrorCode.FX_UNAVAILABLE]);
 
 const OUTCOMES: Record<ErrorHttpStatus, string> = {
-    401: "unauthorized",
     403: "forbidden",
     404: "not_found",
     409: "conflict",

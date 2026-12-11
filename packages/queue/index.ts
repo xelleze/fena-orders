@@ -10,7 +10,6 @@ export { provisionQueues } from "./provision";
 export {
     applicationQueues,
     defineQueue,
-    diagnosticPingQueue,
     notificationDeliveryQueue,
     notificationRecoveryQueue,
     orderExpirationQueue,

@@ -79,7 +79,7 @@ The interfaces are extension points, not proof of production readiness.
 - **Integration with the customer and product modules.** Customers and products are seeded copies.
   In production they belong to the existing modules, and the orders module needs an agreed
   contract for reading them and for stock and statistics updates.
-- **Inventory** is not reserved between order and payment (an approved policy). Reservations may
+- **Inventory** is not reserved between order and payment (INV-01). Reservations may
   be wanted once real stock contention is known.
 - **Order management features** such as search by date, exports and notes.
 - **Accessibility:** the app is keyboard and screen-reader aware and tested on desktop and mobile
