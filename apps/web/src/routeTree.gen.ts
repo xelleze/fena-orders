@@ -9,50 +9,232 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as StoreRouteImport } from './routes/_store'
+import { Route as ManageRouteImport } from './routes/manage'
+import { Route as StoreIndexRouteImport } from './routes/_store/index'
+import { Route as StoreCartRouteImport } from './routes/_store/cart'
+import { Route as StoreCheckoutRouteImport } from './routes/_store/checkout'
+import { Route as ManageIndexRouteImport } from './routes/manage/index'
+import { Route as StoreOrdersOrderIdRouteImport } from './routes/_store/orders.$orderId'
+import { Route as ManageOrdersIndexRouteImport } from './routes/manage/orders.index'
+import { Route as ManageOrdersOrderIdRouteImport } from './routes/manage/orders.$orderId'
 
-const IndexRoute = IndexRouteImport.update({
+const StoreRoute = StoreRouteImport.update({
+  id: '/_store',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManageRoute = ManageRouteImport.update({
+  id: '/manage',
+  path: '/manage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoreIndexRoute = StoreIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => StoreRoute,
+} as any)
+const StoreCartRoute = StoreCartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
+  getParentRoute: () => StoreRoute,
+} as any)
+const StoreCheckoutRoute = StoreCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => StoreRoute,
+} as any)
+const ManageIndexRoute = ManageIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ManageRoute,
+} as any)
+const StoreOrdersOrderIdRoute = StoreOrdersOrderIdRouteImport.update({
+  id: '/orders/$orderId',
+  path: '/orders/$orderId',
+  getParentRoute: () => StoreRoute,
+} as any)
+const ManageOrdersIndexRoute = ManageOrdersIndexRouteImport.update({
+  id: '/orders/',
+  path: '/orders/',
+  getParentRoute: () => ManageRoute,
+} as any)
+const ManageOrdersOrderIdRoute = ManageOrdersOrderIdRouteImport.update({
+  id: '/orders/$orderId',
+  path: '/orders/$orderId',
+  getParentRoute: () => ManageRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof StoreIndexRoute
+  '/manage': typeof ManageRouteWithChildren
+  '/cart': typeof StoreCartRoute
+  '/checkout': typeof StoreCheckoutRoute
+  '/manage/': typeof ManageIndexRoute
+  '/orders/$orderId': typeof StoreOrdersOrderIdRoute
+  '/manage/orders/$orderId': typeof ManageOrdersOrderIdRoute
+  '/manage/orders/': typeof ManageOrdersIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/cart': typeof StoreCartRoute
+  '/checkout': typeof StoreCheckoutRoute
+  '/': typeof StoreIndexRoute
+  '/manage': typeof ManageIndexRoute
+  '/orders/$orderId': typeof StoreOrdersOrderIdRoute
+  '/manage/orders/$orderId': typeof ManageOrdersOrderIdRoute
+  '/manage/orders': typeof ManageOrdersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_store': typeof StoreRouteWithChildren
+  '/manage': typeof ManageRouteWithChildren
+  '/_store/cart': typeof StoreCartRoute
+  '/_store/checkout': typeof StoreCheckoutRoute
+  '/_store/': typeof StoreIndexRoute
+  '/manage/': typeof ManageIndexRoute
+  '/_store/orders/$orderId': typeof StoreOrdersOrderIdRoute
+  '/manage/orders/$orderId': typeof ManageOrdersOrderIdRoute
+  '/manage/orders/': typeof ManageOrdersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/manage'
+    | '/cart'
+    | '/checkout'
+    | '/manage/'
+    | '/orders/$orderId'
+    | '/manage/orders/$orderId'
+    | '/manage/orders/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/cart'
+    | '/checkout'
+    | '/'
+    | '/manage'
+    | '/orders/$orderId'
+    | '/manage/orders/$orderId'
+    | '/manage/orders'
+  id:
+    | '__root__'
+    | '/_store'
+    | '/manage'
+    | '/_store/cart'
+    | '/_store/checkout'
+    | '/_store/'
+    | '/manage/'
+    | '/_store/orders/$orderId'
+    | '/manage/orders/$orderId'
+    | '/manage/orders/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  StoreRoute: typeof StoreRouteWithChildren
+  ManageRoute: typeof ManageRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_store': {
+      id: '/_store'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof StoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manage': {
+      id: '/manage'
+      path: '/manage'
+      fullPath: '/manage'
+      preLoaderRoute: typeof ManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_store/': {
+      id: '/_store/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof StoreIndexRouteImport
+      parentRoute: typeof StoreRoute
+    }
+    '/_store/cart': {
+      id: '/_store/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof StoreCartRouteImport
+      parentRoute: typeof StoreRoute
+    }
+    '/_store/checkout': {
+      id: '/_store/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof StoreCheckoutRouteImport
+      parentRoute: typeof StoreRoute
+    }
+    '/manage/': {
+      id: '/manage/'
+      path: '/'
+      fullPath: '/manage/'
+      preLoaderRoute: typeof ManageIndexRouteImport
+      parentRoute: typeof ManageRoute
+    }
+    '/_store/orders/$orderId': {
+      id: '/_store/orders/$orderId'
+      path: '/orders/$orderId'
+      fullPath: '/orders/$orderId'
+      preLoaderRoute: typeof StoreOrdersOrderIdRouteImport
+      parentRoute: typeof StoreRoute
+    }
+    '/manage/orders/': {
+      id: '/manage/orders/'
+      path: '/orders'
+      fullPath: '/manage/orders/'
+      preLoaderRoute: typeof ManageOrdersIndexRouteImport
+      parentRoute: typeof ManageRoute
+    }
+    '/manage/orders/$orderId': {
+      id: '/manage/orders/$orderId'
+      path: '/orders/$orderId'
+      fullPath: '/manage/orders/$orderId'
+      preLoaderRoute: typeof ManageOrdersOrderIdRouteImport
+      parentRoute: typeof ManageRoute
     }
   }
 }
 
+interface StoreRouteChildren {
+  StoreCartRoute: typeof StoreCartRoute
+  StoreCheckoutRoute: typeof StoreCheckoutRoute
+  StoreIndexRoute: typeof StoreIndexRoute
+  StoreOrdersOrderIdRoute: typeof StoreOrdersOrderIdRoute
+}
+
+const StoreRouteChildren: StoreRouteChildren = {
+  StoreCartRoute: StoreCartRoute,
+  StoreCheckoutRoute: StoreCheckoutRoute,
+  StoreIndexRoute: StoreIndexRoute,
+  StoreOrdersOrderIdRoute: StoreOrdersOrderIdRoute,
+}
+
+const StoreRouteWithChildren = StoreRoute._addFileChildren(StoreRouteChildren)
+
+interface ManageRouteChildren {
+  ManageIndexRoute: typeof ManageIndexRoute
+  ManageOrdersOrderIdRoute: typeof ManageOrdersOrderIdRoute
+  ManageOrdersIndexRoute: typeof ManageOrdersIndexRoute
+}
+
+const ManageRouteChildren: ManageRouteChildren = {
+  ManageIndexRoute: ManageIndexRoute,
+  ManageOrdersOrderIdRoute: ManageOrdersOrderIdRoute,
+  ManageOrdersIndexRoute: ManageOrdersIndexRoute,
+}
+
+const ManageRouteWithChildren =
+  ManageRoute._addFileChildren(ManageRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  StoreRoute: StoreRouteWithChildren,
+  ManageRoute: ManageRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

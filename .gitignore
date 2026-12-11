@@ -4,3 +4,7 @@ node_modules
 .env*.local
 .turbo
 dist
+
+# Playwright
+tests/e2e/.results
+playwright-report

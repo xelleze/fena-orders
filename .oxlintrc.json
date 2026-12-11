@@ -50,6 +50,16 @@
     },
     "overrides": [
         {
+            "files": ["apps/web/src/**/*.tsx"],
+            "rules": {
+                "react-perf/jsx-no-new-function-as-prop": "off",
+                "react-perf/jsx-no-new-object-as-prop": "off",
+                "react-perf/jsx-no-new-array-as-prop": "off",
+                "react-perf/jsx-no-jsx-as-prop": "off",
+                "react/jsx-no-constructed-context-values": "off"
+            }
+        },
+        {
             "files": ["tests/**/*.ts"],
             "rules": {
                 "eslint/no-await-in-loop": "off"

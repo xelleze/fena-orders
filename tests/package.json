@@ -3,7 +3,8 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "typecheck": "tsc --noEmit"
+        "typecheck": "tsc --noEmit",
+        "e2e": "playwright test"
     },
     "devDependencies": {
         "@opentelemetry/api": "^1.10.0",
@@ -17,11 +18,13 @@
         "@orders/telemetry": "workspace:*",
         "@orders/tsconfig": "workspace:*",
         "@orders/worker": "workspace:*",
+        "@playwright/test": "^1.66.0",
         "@types/node": "^22.20.8",
         "@types/pg": "^8.23.1",
         "arktype": "^3.0.6",
         "drizzle-orm": "1.0.0-rc.5-ab785fc",
         "pg": "^8.23.1",
+        "tsx": "^4.23.15",
         "vitest": "^5.1.2"
     }
 }

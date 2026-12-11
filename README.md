@@ -31,8 +31,8 @@ confirmation emails through a simulated provider, full asynchronous refunds with
 retries, recovery and manual notification retry, and order listing and details with the actions
 currently allowed ([ADR 0010](docs/adr/0010-notifications-refunds-and-management.md)).
 
-**Not yet implemented:** the storefront and order management pages. They are specified in
-[docs/business-requirements.md](docs/business-requirements.md).
+The **web app is implemented**: a storefront (catalogue, cart, checkout, payment, confirmation)
+and a separate order management area ([Web app](#web-app)).
 
 ## Requirements
 
@@ -265,6 +265,42 @@ curl "localhost:3000/orders?status=refunded&search=liam"
   delivery country and order currency, and the endpoint has no rate limit. That is acceptable for
   this local demonstration with synthetic data only.
 
+## Web app
+
+Open http://localhost:3001 after `bun run db:seed`. Everything uses the synthetic seed data; the
+checkout lists the demo customer emails and coupon codes.
+
+| Path                 | Page                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `/`                  | Catalogue: category filter, GBP/EUR display prices (excluding VAT), availability, "Load more" pagination        |
+| `/cart`              | Cart with quantity controls. Kept in `localStorage` (`orders.cart`, versioned): product ids and quantities only |
+| `/checkout`          | Identify by email, add coupons, see the backend's breakdown (discounts, shipping, VAT, total), place the order  |
+| `/orders/:id`        | Payment with the deadline countdown and simulated success/decline, then confirmation, expiry or refund          |
+| `/manage/orders`     | Order management: search, status filter, pagination                                                             |
+| `/manage/orders/:id` | Snapshot, payment attempts, refund progress, emails, customer statistics and the actions the backend allows     |
+
+**A short demonstration:**
+
+1. Add the Oak Dining Table to the cart and check out as `ava.thompson@example.com` with `FURN15`,
+   `WELCOME10` and an unknown code.
+2. Place the order, simulate a declined payment, then a successful one.
+3. Open the order in management, refund it, and watch the refund and its email complete.
+
+**Behaviour:**
+
+- **Server state:** TanStack Query. Order pages poll every 2 s while the worker has something to
+  do, back off to 10 s after a minute, and stop when nothing is in progress. The payment page
+  refetches when its countdown reaches zero; the backend's status decides whether the order expired.
+- **Pricing:** every price, total, deadline, status and available action is shown as the API returns it.
+  Nothing financial is updated optimistically. If the price changes between preview and order
+  creation (`CHECKOUT_CHANGED`), the checkout shows the old and new totals and asks for a new
+  confirmation.
+- **Idempotency:** each intended order, payment or refund gets a new key. Transport failures and
+  5xx responses are retried with the same key, automatically and when the user tries again, so
+  the server replays instead of repeating. Buttons are disabled while a request is in flight.
+- **Privacy:** the customer's email lives only in page memory for the checkout; it is never
+  written to storage.
+
 ## Processes
 
 | Process    | Entry                        | Responsibility                                                                         |
@@ -345,7 +381,15 @@ bun run test                # unit tests, no database needed
 docker compose up -d
 bun run test:integration    # real PostgreSQL and pg-boss, and real OS processes
 bun run test:smoke          # builds the images and checks the whole Compose stack (bash)
+(cd tests && bunx playwright install chromium)   # once
+bun run test:e2e            # Playwright, desktop and mobile Chromium, against the real stack
 ```
+
+**End-to-end tests:** Playwright starts its own API (port 3200), worker and Vite server (3201) on a
+fresh `orders_e2e_test` database (override with `E2E_DATABASE_URL`), seeded with the synthetic
+products and per-project customers. They cover checkout with coupons, a declined then successful
+payment, price reconfirmation, expiration, refunds and a failed email's manual resend. Expiry is
+reached by moving the order's deadline in the database rather than waiting ten minutes.
 
 **Integration tests:**
 
@@ -426,6 +470,6 @@ pushes to `main`:
 | `service "migrate" didn't complete successfully`                                                | Read `docker compose --profile app logs migrate`. The API, worker and web stay stopped until it succeeds                                                                                              |
 | Worker exits with `Queues are not provisioned`                                                  | Run `bun run db:migrate` (or the `migrate` service) against the same database                                                                                                                         |
 | API exits with `Invalid environment variables`                                                  | Copy the `.env.example` files (hybrid). With `TRACE_EXPORTER=axiom`, `AXIOM_TOKEN` is also required                                                                                                   |
-| Web shows `API: unreachable`                                                                    | The API is down or `/api` is not proxied. Check `curl localhost:3001/api/health` and the API logs                                                                                                     |
+| The shop says "We couldn't load the catalogue"                                                  | The API is down or `/api` is not proxied. Check `curl localhost:3001/api/health` and the API logs                                                                                                     |
 | Code changes don't show up in Compose                                                           | The containers run built images. Use `up --build`                                                                                                                                                     |
 | Integration tests can't connect                                                                 | Start PostgreSQL with `docker compose up -d`, or point `TEST_DATABASE_URL` at a database whose name ends in `_test`                                                                                   |

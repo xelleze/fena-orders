@@ -21,6 +21,7 @@
         "test": "vitest run --project unit",
         "test:integration": "vitest run --project integration",
         "test:smoke": "bash tests/smoke/compose-smoke.sh",
+        "test:e2e": "bun run --cwd tests e2e",
         "db:migrate": "bun run --cwd apps/worker migrate",
         "db:seed": "bun run --cwd apps/worker seed"
     },

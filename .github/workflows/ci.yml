@@ -82,6 +82,20 @@ jobs:
             - name: Integration and process lifecycle tests
               run: bun run test:integration
 
+            - name: Install Playwright Chromium
+              working-directory: tests
+              run: bunx playwright install --with-deps chromium
+
+            - name: End-to-end tests (desktop and mobile)
+              run: bun run test:e2e
+
+            - uses: actions/upload-artifact@v4
+              if: failure()
+              with:
+                  name: playwright-results
+                  path: tests/e2e/.results
+                  retention-days: 7
+
     containers:
         name: Container smoke test
         runs-on: ubuntu-24.04
