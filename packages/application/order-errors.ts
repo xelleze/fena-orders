@@ -40,3 +40,67 @@ export class CouponAlreadyRedeemedError extends AppError<typeof ErrorCode.COUPON
         );
     }
 }
+
+export class OrderNotRefundableError extends AppError<typeof ErrorCode.ORDER_NOT_REFUNDABLE> {
+    override readonly name = "OrderNotRefundableError";
+
+    constructor() {
+        super(
+            ErrorCode.ORDER_NOT_REFUNDABLE,
+            "Only a paid order that is not refunded can be refunded.",
+        );
+    }
+}
+
+export class RefundWindowClosedError extends AppError<typeof ErrorCode.REFUND_WINDOW_CLOSED> {
+    override readonly name = "RefundWindowClosedError";
+
+    constructor() {
+        super(
+            ErrorCode.REFUND_WINDOW_CLOSED,
+            "Refunds are accepted for 30 days after payment, and that period has ended.",
+        );
+    }
+}
+
+export class RefundInProgressError extends AppError<typeof ErrorCode.REFUND_IN_PROGRESS> {
+    override readonly name = "RefundInProgressError";
+
+    constructor() {
+        super(ErrorCode.REFUND_IN_PROGRESS, "A refund for this order is already in progress.");
+    }
+}
+
+export class NotificationNotRetryableError extends AppError<
+    typeof ErrorCode.NOTIFICATION_NOT_RETRYABLE
+> {
+    override readonly name = "NotificationNotRetryableError";
+
+    constructor() {
+        super(
+            ErrorCode.NOTIFICATION_NOT_RETRYABLE,
+            "Only a notification whose delivery failed can be retried.",
+        );
+    }
+}
+
+export class RefundRecoveryRequiredError extends AppError<
+    typeof ErrorCode.REFUND_RECOVERY_REQUIRED
+> {
+    override readonly name = "RefundRecoveryRequiredError";
+
+    constructor() {
+        super(
+            ErrorCode.REFUND_RECOVERY_REQUIRED,
+            "The refund for this order failed. Retry that refund instead of requesting a new one.",
+        );
+    }
+}
+
+export class RefundNotRetryableError extends AppError<typeof ErrorCode.REFUND_NOT_RETRYABLE> {
+    override readonly name = "RefundNotRetryableError";
+
+    constructor() {
+        super(ErrorCode.REFUND_NOT_RETRYABLE, "Only a refund that failed can be retried.");
+    }
+}

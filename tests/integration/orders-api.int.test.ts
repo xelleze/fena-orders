@@ -203,7 +203,7 @@ describe("orders and payments API", () => {
                 [order.id],
             );
             expect(job.rows).toEqual([{ start_after: new Date(order.expiresAt), singleton_key: order.id }]);
-            expect(await getOrder(order.id)).toEqual({ status: 200, body: order });
+            expect(await getOrder(order.id)).toMatchObject({ status: 200, body: order });
         });
 
         it("refuses an order whose price changed since the preview", async () => {
@@ -332,6 +332,13 @@ describe("orders and payments API", () => {
                 await count(
                     `SELECT count(*)::int FROM notifications
                      WHERE order_id = $1 AND type = 'order_confirmation' AND status = 'pending'`,
+                    order.id,
+                ),
+            ).toBe(1);
+            expect(
+                await count(
+                    `SELECT count(*)::int FROM pgboss.job j JOIN notifications n ON n.id = (j.data->'payload'->>'notificationId')::uuid
+                     WHERE j.name = 'notification.deliver' AND n.order_id = $1`,
                     order.id,
                 ),
             ).toBe(1);

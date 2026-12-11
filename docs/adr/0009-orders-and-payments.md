@@ -41,8 +41,8 @@ Expiration also takes the order first and then the customer, so the two never de
 - **The simulated provider** answers inside the transaction.
   - A decline records a failed attempt and leaves the order pending.
   - Success records the attempt and then, atomically: deducts stock, redeems the coupons,
-    confirms the order with `paid_at`, increments `completed_orders_count` and inserts a pending
-    `order_confirmation` notification.
+    confirms the order with `paid_at`, increments `completed_orders_count`, inserts a pending
+    `order_confirmation` notification and enqueues its delivery job.
 - **Database backstops:** the one-success-per-order index and the one-redemption-per-customer
   unique key.
 
@@ -92,4 +92,5 @@ the rest of the API keeps serving.
   readiness.
 - **Lock contention:** the locks are short, but hot products serialize their payments.
 - **Order reads** are not access-controlled: anyone with an order id can read the order.
-- **Notifications** stay pending until the notification worker exists.
+- **Notifications:** the confirmation and its delivery job are created in the payment transaction;
+  delivery is described in ADR 0010.

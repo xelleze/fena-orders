@@ -136,12 +136,12 @@ These details have not been approved; implementation agents must not invent them
 |---|---|
 | FX | Resolved in round 7 (section 14). |
 | Coupons | Resolved: precedence, rounding, limits and zero-price handling in round 7; zero-benefit coupons and the code alphabet in round 8 (section 15); the seed mapping is approved (DB-10). |
-| Refunds | Retry/backoff/timeout, stuck processing recovery and failed-request re-request/manual intervention policy. |
+| Refunds | Resolved in Prompt 007 (section 17). |
 | Expiration | Resolved in Prompt 006 (section 16). |
 | Idempotency | Resolved for order creation and payment in Prompt 006 (section 16); refund requests follow the same mechanism. |
 | Validation | Request size limits beyond the checkout limits of section 14; actual Fena seed records (none supplied, see section 12). |
-| API/UX | Order-list pagination and the management UI. Rate limiting of customer identification. Per-item details in checkout and payment errors. Order reads are not access-controlled (section 16). |
-| Infrastructure | Job execution/recovery semantics and production readiness. |
+| API/UX | Order-list pagination, filters and search resolved in Prompt 007 (section 17); the management UI is open. Rate limiting of customer identification. Per-item details in checkout and payment errors. Order reads are not access-controlled (section 16). |
+| Infrastructure | Job recovery for expiration, notifications and refunds is resolved (sections 16 and 17); production readiness is open. |
 
 ## 12. Persistence decisions (approved, Prompt 003)
 
@@ -210,6 +210,22 @@ Design and rationale: `docs/adr/0009-orders-and-payments.md`.
 - ORD-05: Expiration: each order's delayed job, plus a sweep every minute (batches of `EXPIRATION_SWEEP_BATCH_SIZE`, default 100) for lost or delayed jobs. Both run one guarded statement that expires only pending orders past their deadline, skips rows a payment holds, and counts each as abandoned once. Reads show `expired` once the deadline has passed, before the worker records it; payment is refused from the deadline on.
 - ORD-06: Idempotency: an `Idempotency-Key` header (1–255 visible ASCII characters) is required on order creation and payment. Keys are scoped per operation; the request hash is SHA-256 of the normalized request with sorted keys (normalized email, consolidated items, normalized coupon codes and fingerprint for creation; order id and effective simulation for payment). The same key and request replay the stored status and body (`Idempotent-Replayed: true`), including business rejections; a different request is 409 `IDEMPOTENCY_KEY_REUSED`. 5xx outcomes are not stored, so they can be retried. A concurrent request with the same key waits for the first and replays it.
 - ORD-07: `GET /orders/:id` returns the order with lines, discounts, totals and payment attempts. Anyone with the order id can read it; acceptable only for the local assessment.
-- ORD-08: Confirmation notifications are created pending; their delivery job and worker belong to the notification prompt.
+- ORD-08: The confirmation notification and its delivery job are created in the payment transaction (section 17).
+
+## 17. Notifications, refunds and order management (Prompt 007)
+
+Design and rationale: `docs/adr/0010-notifications-refunds-and-management.md`. Approved with the lead's Prompt 007 corrections.
+
+- NTF-01: Order and refund confirmation notifications and their `notification.deliver` jobs are created in the same transaction as the payment or refund success. Emails are rendered from the immutable snapshot, in HTML and plain text.
+- NTF-02: Each attempt claims the notification with a lease, calls the provider outside any transaction with a 10 s timeout, and settles only while it holds the lease. Duplicate, stale and late jobs change nothing. Five attempts per cycle, exponential backoff from 30 s with jitter; permanent failures are not retried. A crashed attempt is taken over once its lease lapses.
+- NTF-03: The simulated provider deduplicates durably by notification id (`email_deliveries`). Recipient tags (`+email-bounce`, `+email-down`, `+email-flaky`, `+email-timeout`) select deterministic test outcomes.
+- NTF-04: `POST /orders/:id/notifications/:notificationId/retry` restarts a failed notification with the same identity, a new execution generation and fresh attempts. Any other status is 409 `NOTIFICATION_NOT_RETRYABLE`.
+- NTF-05: Recovery sweeps (`notification.recover`, `refund.recover`, every minute, 100 rows) resend the job of any pending row or lapsed lease that has no live job. They keep the attempt count and execution generation, so the retry budget is preserved. Delivery and refund queues allow one live job per row and generation.
+- NTF-06: Terminal failures (permanent, five attempts used, or a lapsed final attempt) mark the row `failed` and end the job as failed without retry. Failed notifications and refund requests are kept; their jobs are kept for 7 days (ADR 0002).
+- RFD-01: `POST /orders/:id/refunds` (with `Idempotency-Key`) accepts a full refund of a confirmed order, decided against the database clock, and returns 202. It persists the request and its `refund.process` job together. The window is inclusive: a request at exactly 30 elapsed days (30 × 24 hours) after payment is accepted. Errors: 409 `ORDER_NOT_REFUNDABLE`, `REFUND_WINDOW_CLOSED`, `REFUND_IN_PROGRESS`, and `REFUND_RECOVERY_REQUIRED` once a request has failed.
+- RFD-02: Processing uses the NTF-02 lease and attempt rules, with five attempts, 30 s exponential backoff and a 10 s timeout. Success records the refund for the original amount and currency, marks the order refunded and creates the refund confirmation, atomically. Failure leaves the order confirmed and paid.
+- RFD-03: `POST /orders/:id/refunds/:refundRequestId/retry` recovers a failed request manually. It reuses the original request and its provider idempotency key, with a new execution generation and a fresh attempt budget, and works after the window has closed. No other independent refund operation is created. Any status other than `failed` is 409 `REFUND_NOT_RETRYABLE`.
+- MGT-01: `GET /orders` lists orders newest first (UUIDv7 cursor, 20 by default, 100 at most), filtered by `status` (overdue pending orders count as expired) and `search` (exact order id, or part of the customer email or name).
+- MGT-02: `GET /orders/:id` returns the snapshot with payment status, payment attempts, refund requests and refund, notifications, live customer statistics and backend-calculated `availableActions` (`pay`, `refund`; `retry` per failed notification or refund request).
 
 The optional extensions increase scope and testing requirements. Prioritize assessment-required flows; changes to approved scope require lead approval. No real credentials or real customer data are needed for the local demonstration. This document does not authorize implementation beyond a separately approved numbered prompt.

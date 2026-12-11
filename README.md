@@ -26,8 +26,13 @@ The **order lifecycle is implemented**: order creation from a confirmed checkout
 payment with stock deduction, coupon redemption and customer statistics, and expiration after ten
 minutes ([ADR 0009](docs/adr/0009-orders-and-payments.md)).
 
-**Not yet implemented:** refunds, email delivery and the order management UI. They are specified
-in [docs/business-requirements.md](docs/business-requirements.md).
+The **notification, refund and order management backend is implemented**: asynchronous
+confirmation emails through a simulated provider, full asynchronous refunds within 30 days,
+retries, recovery and manual notification retry, and order listing and details with the actions
+currently allowed ([ADR 0010](docs/adr/0010-notifications-refunds-and-management.md)).
+
+**Not yet implemented:** the storefront and order management pages. They are specified in
+[docs/business-requirements.md](docs/business-requirements.md).
 
 ## Requirements
 
@@ -170,16 +175,20 @@ migration has been applied anywhere, change the schema with a new migration, nev
 The API serves routes at its root. The web app reaches them as `/api/...` on its own origin, and
 Vite or nginx strip the prefix.
 
-| Method and path             | Response                                                                                                                                                           |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`               | `{ "status": "ok" }`, or 503 when the database is unreachable                                                                                                      |
-| `GET /products`             | `{ items, nextCursor }`. Query: `category` (`furniture`, `electronics`, `uncategorized`), `limit` (1–100, default 20), `cursor`, `currency` (`GBP` default, `EUR`) |
-| `GET /products/:id`         | One product, in the same shape as the listing items. Query: `currency`                                                                                             |
-| `POST /customers/identify`  | `{ name, deliveryCountry, orderCurrency }` for body `{ "email": "…" }`                                                                                             |
-| `POST /checkout/preview`    | The full price breakdown and a fingerprint for body `{ "email", "items": [{ "productId", "quantity" }], "couponCodes"? }`                                          |
-| `POST /orders`              | 201 and the order, for the preview body plus `"fingerprint"`. Requires `Idempotency-Key`                                                                           |
-| `GET /orders/:id`           | The order, its lines, totals and payment attempts                                                                                                                  |
-| `POST /orders/:id/payments` | 201 with `{ paymentAttempt, order }`. Body `{ "simulate"?: "success" \| "decline" }`. Requires `Idempotency-Key`                                                   |
+| Method and path                                        | Response                                                                                                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /health`                                          | `{ "status": "ok" }`, or 503 when the database is unreachable                                                                                                      |
+| `GET /products`                                        | `{ items, nextCursor }`. Query: `category` (`furniture`, `electronics`, `uncategorized`), `limit` (1–100, default 20), `cursor`, `currency` (`GBP` default, `EUR`) |
+| `GET /products/:id`                                    | One product, in the same shape as the listing items. Query: `currency`                                                                                             |
+| `POST /customers/identify`                             | `{ name, deliveryCountry, orderCurrency }` for body `{ "email": "…" }`                                                                                             |
+| `POST /checkout/preview`                               | The full price breakdown and a fingerprint for body `{ "email", "items": [{ "productId", "quantity" }], "couponCodes"? }`                                          |
+| `POST /orders`                                         | 201 and the order, for the preview body plus `"fingerprint"`. Requires `Idempotency-Key`                                                                           |
+| `GET /orders`                                          | `{ items, nextCursor }`, newest first. Query: `status`, `search` (order id, or part of the customer email or name), `limit` (1–100, default 20), `cursor`          |
+| `GET /orders/:id`                                      | The order snapshot, payment attempts, refunds, notifications, customer statistics and `availableActions`                                                           |
+| `POST /orders/:id/payments`                            | 201 with `{ paymentAttempt, order }`. Body `{ "simulate"?: "success" \| "decline" }`. Requires `Idempotency-Key`                                                   |
+| `POST /orders/:id/refunds`                             | 202 with the pending refund request; the worker completes it. Requires `Idempotency-Key`                                                                           |
+| `POST /orders/:id/refunds/:refundRequestId/retry`      | 202. Recovers a failed refund with its original request, even after the 30-day window                                                                              |
+| `POST /orders/:id/notifications/:notificationId/retry` | 202. Restarts a failed notification                                                                                                                                |
 
 ```sh
 curl "localhost:3000/products?category=furniture&limit=2"
@@ -193,6 +202,8 @@ curl -H 'content-type: application/json' -H 'idempotency-key: order-1' \
   -d '{"email":"liam.obrien@example.ie","items":[{"productId":"syn-prd-003","quantity":2}],"couponCodes":["welcome10"],"fingerprint":"<from the preview>"}' \
   localhost:3000/orders
 curl -H 'content-type: application/json' -H 'idempotency-key: pay-1' -d '{}' localhost:3000/orders/<order id>/payments
+curl -H 'content-type: application/json' -H 'idempotency-key: refund-1' -d '{}' localhost:3000/orders/<order id>/refunds
+curl "localhost:3000/orders?status=refunded&search=liam"
 ```
 
 - **Products:** prices are VAT-exclusive integer minor units, and `null` when not configured.
@@ -213,6 +224,17 @@ curl -H 'content-type: application/json' -H 'idempotency-key: pay-1' -d '{}' loc
       retried.
     - The worker expires unpaid orders and counts them as abandoned.
     - Repeating a request with the same `Idempotency-Key` replays the first response.
+- **Emails:** payment and refund success each create a confirmation that the worker sends
+  asynchronously, with up to five attempts. A failed email never changes the order. The simulated
+  provider stores sent emails in `email_deliveries`. A recipient tag selects a test outcome:
+  `+email-bounce`, `+email-down`, `+email-flaky` or `+email-timeout`
+  ([ADR 0010](docs/adr/0010-notifications-refunds-and-management.md)).
+- **Refunds:** a paid order can be refunded in full up to 30 days after payment, inclusive. The
+  order stays `confirmed` until the worker completes the refund. A failed refund is recovered by
+  retrying the original request, never by a new one. Stock, coupons and customer counters are not
+  restored.
+- **Recovery:** sweeps every minute resend lost delivery and refund jobs. They keep each row's
+  attempt budget and generation.
 - **Coupons:** codes are 1–64 ASCII letters, digits, hyphens or underscores, matched
   case-insensitively. Anything else is a 422 `VALIDATION`. A coupon that would discount nothing
   is ignored with the reason `no_monetary_benefit` and is not applied.
@@ -231,6 +253,8 @@ curl -H 'content-type: application/json' -H 'idempotency-key: pay-1' -d '{}' loc
       `COUPON_COMBINATION_REJECTED`, `ORDER_LIMIT_EXCEEDED` (checkout preview);
     - 409 `CHECKOUT_CHANGED`, `ORDER_NOT_PAYABLE`, `ORDER_EXPIRED`, `COUPON_ALREADY_REDEEMED`;
     - 409 `IDEMPOTENCY_KEY_REUSED`;
+    - 409 `ORDER_NOT_REFUNDABLE`, `REFUND_WINDOW_CLOSED`, `REFUND_IN_PROGRESS`,
+      `REFUND_RECOVERY_REQUIRED`, `REFUND_NOT_RETRYABLE`, `NOTIFICATION_NOT_RETRYABLE`;
     - 500 `INTERNAL`;
     - 503 `SERVICE_UNAVAILABLE`;
     - 503 `FX_UNAVAILABLE` (a conversion is needed and no acceptable rate exists).
@@ -256,7 +280,9 @@ curl -H 'content-type: application/json' -H 'idempotency-key: pay-1' -d '{}' loc
 - `queue`: queue definitions, pg-boss clients, transactional `enqueue`;
 - `telemetry`: Pino logging, OpenTelemetry export;
 - `errors`: `AppError`, `Result`;
-- `domain`: business rules, empty for now.
+- `domain`: business rules and policy constants;
+- `application`: use cases (checkout, orders, refunds, notifications);
+- `providers`: simulated and live provider implementations.
 
 Jobs are written in the same database transaction as the change that requires them
 ([ADR 0003](docs/adr/0003-transactional-job-enqueueing.md)):
@@ -341,6 +367,7 @@ deletes only that project's volume, so it never touches your development data. I
 - seeding from the worker image, twice, without resetting inventory;
 - the catalogue and customer identification through the web origin's `/api` proxy;
 - catalogue conversion and checkout preview offline, with the simulated rate cached;
+- order creation and payment, the worker sending the confirmation email, and a completed refund;
 - `SIGTERM`/`SIGINT` exits and connection release;
 - data surviving a database restart.
 

@@ -1,15 +1,21 @@
 import { createDatabase, type DB } from "@orders/db";
 import {
     createQueueClient,
-    readJobData,
     type PayloadOf,
+    type QueueClient,
     type QueueDefinition,
+    readJobData,
 } from "@orders/queue";
 import type { Logger } from "@orders/telemetry";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 import type { Job, JobResult } from "pg-boss";
 
-export type JobContext = { db: DB; logger: Logger; job: Pick<Job, "id" | "name" | "retryCount"> };
+export type JobContext = {
+    db: DB;
+    queue: QueueClient;
+    logger: Logger;
+    job: Pick<Job, "id" | "name" | "retryCount">;
+};
 
 export type JobHandler<Q extends QueueDefinition = QueueDefinition> = {
     queue: Q;
@@ -73,6 +79,7 @@ export async function startWorker(options: WorkerOptions) {
         try {
             const output = await handler.handle(data.value, {
                 db: database.db,
+                queue: boss,
                 logger: jobLogger,
                 job: { id: job.id, name: job.name, retryCount: job.retryCount },
             });

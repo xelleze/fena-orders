@@ -47,6 +47,14 @@
         "./queries/exchange-rates": {
             "types": "./queries/exchange-rates.ts",
             "import": "./queries/exchange-rates.ts"
+        },
+        "./queries/notifications": {
+            "types": "./queries/notifications.ts",
+            "import": "./queries/notifications.ts"
+        },
+        "./queries/refunds": {
+            "types": "./queries/refunds.ts",
+            "import": "./queries/refunds.ts"
         }
     },
     "scripts": {

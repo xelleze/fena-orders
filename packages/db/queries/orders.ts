@@ -1,15 +1,18 @@
-import type { NotificationType } from "@orders/domain/notification";
 import type { OrderStatus } from "@orders/domain/order";
-import type { PaymentAttemptStatus } from "@orders/domain/payment";
+import {
+    type PaymentAttemptStatus,
+    REFUND_WINDOW_DAYS,
+    type RefundRequestStatus,
+} from "@orders/domain/payment";
 import type { Currency, DeliveryCountry, ProductCategory } from "@orders/domain/reference";
 import { Result } from "@orders/errors";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { dbQuery } from "../errors";
 import type { DB, TX } from "../index";
+import { insertNotification } from "./notifications";
 import {
     couponRedemptions,
     customers,
-    notifications,
     orderItemDiscounts,
     orderItems,
     orders,
@@ -115,6 +118,7 @@ export async function lockOrder(tx: TX, orderId: string) {
                 currency: orders.currency,
                 totalMinor: orders.totalMinor,
                 expiresAt: orders.expiresAt,
+                paidAt: orders.paidAt,
             })
             .from(orders)
             .where(eq(orders.id, orderId))
@@ -258,12 +262,11 @@ export async function confirmPaidOrder(
     );
     if (!counted.ok) return counted;
 
-    const type: NotificationType = "order_confirmation";
-    return dbQuery(
-        tx
-            .insert(notifications)
-            .values({ orderId: order.id, type, recipientEmail: order.customerEmail }),
-    );
+    return insertNotification(tx, {
+        orderId: order.id,
+        type: "order_confirmation",
+        recipientEmail: order.customerEmail,
+    });
 }
 
 /**
@@ -306,6 +309,9 @@ export type OrderRecord = {
     status: OrderStatus;
     overdue: boolean;
     customerName: string;
+    customerEmail: string;
+    completedOrdersCount: number;
+    abandonedOrdersCount: number;
     deliveryCountry: DeliveryCountry;
     currency: Currency;
     vatRateBps: number;
@@ -321,7 +327,13 @@ export type OrderRecord = {
     expiresAt: Date;
     paidAt: Date | null;
     expiredAt: Date | null;
+    refundedAt: Date | null;
+    refundableUntil: Date | null;
+    refundWindowOpen: boolean;
 };
+
+const overdue = sql<boolean>`(${orders.status} = 'pending_payment' AND ${orders.expiresAt} <= now())`;
+const refundableUntil = sql`${orders.paidAt} + make_interval(days => ${REFUND_WINDOW_DAYS})`;
 
 export async function findOrder(db: Executor, orderId: string) {
     const found = await dbQuery(
@@ -330,8 +342,11 @@ export async function findOrder(db: Executor, orderId: string) {
                 id: orders.id,
                 customerId: orders.customerId,
                 status: orders.status,
-                overdue: sql<boolean>`${orders.status} = 'pending_payment' AND ${orders.expiresAt} <= now()`,
+                overdue,
                 customerName: orders.customerName,
+                customerEmail: orders.customerEmail,
+                completedOrdersCount: customers.completedOrdersCount,
+                abandonedOrdersCount: customers.abandonedOrdersCount,
                 deliveryCountry: orders.deliveryCountry,
                 currency: orders.currency,
                 vatRateBps: orders.vatRateBps,
@@ -347,8 +362,12 @@ export async function findOrder(db: Executor, orderId: string) {
                 expiresAt: orders.expiresAt,
                 paidAt: orders.paidAt,
                 expiredAt: orders.expiredAt,
+                refundedAt: orders.refundedAt,
+                refundableUntil: refundableUntil.mapWith(orders.paidAt),
+                refundWindowOpen: sql<boolean>`coalesce(${refundableUntil} >= now(), false)`,
             })
             .from(orders)
+            .innerJoin(customers, eq(customers.id, orders.customerId))
             .where(eq(orders.id, orderId)),
     );
     if (!found.ok) return found;
@@ -402,4 +421,64 @@ export async function findOrder(db: Executor, orderId: string) {
         discounts: discounts.value,
         attempts: attempts.value,
     });
+}
+
+export type OrderListFilter = {
+    status?: OrderStatus | undefined;
+    search?: string | undefined;
+    afterId?: string | undefined;
+    limit: number;
+};
+
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
+
+function statusCondition(status: OrderStatus) {
+    if (status === "expired") return sql`(${orders.status} = 'expired' OR ${overdue})`;
+    if (status === "pending_payment")
+        return sql`(${orders.status} = 'pending_payment' AND NOT ${overdue})`;
+    return eq(orders.status, status);
+}
+
+function searchCondition(search: string) {
+    const pattern = `%${search.replaceAll(/[\\%_]/gu, (match) => `\\${match}`)}%`;
+    const text = sql`(${orders.customerEmail} ILIKE ${pattern} OR ${orders.customerName} ILIKE ${pattern})`;
+    return UUID.test(search)
+        ? sql`(${orders.id} = ${search.toLowerCase()}::uuid OR ${text})`
+        : text;
+}
+
+/** Newest first: UUIDv7 ids sort by creation time, so the last id is the cursor. */
+export function listOrderPage(db: Executor, filter: OrderListFilter) {
+    const latestRefund = sql<RefundRequestStatus | null>`(
+        SELECT refund_requests.status FROM refund_requests
+        JOIN payment_attempts ON payment_attempts.id = refund_requests.payment_attempt_id
+        WHERE payment_attempts.order_id = orders.id
+        ORDER BY refund_requests.requested_at DESC, refund_requests.id DESC
+        LIMIT 1
+    )`;
+    return dbQuery(
+        db
+            .select({
+                id: orders.id,
+                status: orders.status,
+                overdue,
+                customerName: orders.customerName,
+                customerEmail: orders.customerEmail,
+                currency: orders.currency,
+                totalMinor: orders.totalMinor,
+                createdAt: orders.createdAt,
+                paidAt: orders.paidAt,
+                refundStatus: latestRefund,
+            })
+            .from(orders)
+            .where(
+                and(
+                    filter.status === undefined ? undefined : statusCondition(filter.status),
+                    filter.search === undefined ? undefined : searchCondition(filter.search),
+                    filter.afterId === undefined ? undefined : lt(orders.id, filter.afterId),
+                ),
+            )
+            .orderBy(desc(orders.id))
+            .limit(filter.limit + 1),
+    );
 }

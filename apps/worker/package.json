@@ -24,7 +24,9 @@
     },
     "dependencies": {
         "@opentelemetry/api": "^1.10.0",
+        "@orders/application": "workspace:*",
         "@orders/db": "workspace:*",
+        "@orders/providers": "workspace:*",
         "@orders/queue": "workspace:*",
         "@orders/telemetry": "workspace:*",
         "arktype": "^3.0.6",

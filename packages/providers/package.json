@@ -14,6 +14,14 @@
         "./simulated-payments": {
             "types": "./simulated-payments.ts",
             "import": "./simulated-payments.ts"
+        },
+        "./simulated-email": {
+            "types": "./simulated-email.ts",
+            "import": "./simulated-email.ts"
+        },
+        "./simulated-refunds": {
+            "types": "./simulated-refunds.ts",
+            "import": "./simulated-refunds.ts"
         }
     },
     "scripts": {
@@ -21,6 +29,7 @@
     },
     "dependencies": {
         "@orders/application": "workspace:*",
+        "@orders/db": "workspace:*",
         "@orders/domain": "workspace:*",
         "@orders/errors": "workspace:*",
         "arktype": "^3.0.6"

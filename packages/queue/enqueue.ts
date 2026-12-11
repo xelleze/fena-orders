@@ -19,3 +19,16 @@ export async function enqueue<Q extends QueueDefinition>(
     if (id === null) throw new Error(`Job for queue "${queue.name}" was not created`);
     return id;
 }
+
+/**
+ * Sends outside any transaction. On an `exclusive` queue pg-boss returns no id when a job with the
+ * same singleton key is still queued, retrying or active, so this reports whether one was added.
+ */
+export async function sendUnlessLive<Q extends QueueDefinition>(
+    boss: PgBoss,
+    queue: Q,
+    payload: PayloadOf<Q>,
+    singletonKey: string,
+): Promise<boolean> {
+    return (await boss.send(queue.name, toJobData(queue, payload), { singletonKey })) !== null;
+}

@@ -22,7 +22,13 @@ export async function provisionQueues(options: {
         await Promise.all(
             options.queues.map(async (queue) => {
                 const existing = await boss.getQueue(queue.name);
-                if (existing) await boss.updateQueue(queue.name, queue.options);
+                const { policy = "standard", ...updatable } = queue.options;
+                if (existing && existing.policy !== policy) {
+                    throw new Error(
+                        `Queue "${queue.name}" has policy "${existing.policy}" but needs "${policy}"; pg-boss cannot change it in place.`,
+                    );
+                }
+                if (existing) await boss.updateQueue(queue.name, updatable);
                 else await boss.createQueue(queue.name, queue.options);
                 if (queue.schedule !== undefined) {
                     await boss.schedule(queue.name, queue.schedule, toJobData(queue, {}));

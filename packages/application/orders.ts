@@ -44,6 +44,7 @@ import {
     OrderExpiredError,
     OrderNotPayableError,
 } from "./order-errors";
+import { enqueueNotification } from "./notifications";
 import type { PaymentProvider, SimulatedPaymentOutcome } from "./payments";
 
 export type OrderDependencies = CheckoutDependencies & {
@@ -121,6 +122,10 @@ export type PaymentView = { paymentAttempt: PaymentAttemptView; order: OrderView
 const iso = (date: Date) => date.toISOString();
 const isoOrNull = (date: Date | null) => (date === null ? null : date.toISOString());
 
+export type FoundOrder = NonNullable<
+    Extract<Awaited<ReturnType<typeof findOrder>>, { ok: true }>["value"]
+>;
+
 export async function getOrder(
     db: DB | TX,
     orderId: string,
@@ -128,9 +133,11 @@ export async function getOrder(
     const found = await findOrder(db, orderId);
     if (!found.ok) return found;
     if (found.value === undefined) return Result.err(new NotFoundError());
-    const { order, items, discounts, attempts } = found.value;
+    return Result.ok(toOrderView(found.value));
+}
 
-    return Result.ok({
+export function toOrderView({ order, items, discounts, attempts }: FoundOrder): OrderView {
+    return {
         id: order.id,
         status: order.overdue ? "expired" : order.status,
         customer: { name: order.customerName },
@@ -191,7 +198,7 @@ export async function getOrder(
             failureCode: attempt.failureCode,
             attemptedAt: iso(attempt.attemptedAt),
         })),
-    });
+    };
 }
 
 /**
@@ -323,7 +330,7 @@ export type PayOrderError =
  * order payable.
  */
 export async function payOrder(
-    { payments }: Pick<OrderDependencies, "payments">,
+    { payments, queue }: Pick<OrderDependencies, "payments" | "queue">,
     tx: TX,
     input: PayOrderInput,
 ): Promise<ResultValue<PaymentView, PayOrderError>> {
@@ -406,6 +413,7 @@ export async function payOrder(
             paidAt: now,
         });
         if (!confirmed.ok) return confirmed;
+        await enqueueNotification(queue, tx, confirmed.value);
     }
 
     const view = await getOrder(tx, order.id);

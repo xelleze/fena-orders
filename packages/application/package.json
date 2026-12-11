@@ -38,6 +38,22 @@
         "./pagination": {
             "types": "./pagination.ts",
             "import": "./pagination.ts"
+        },
+        "./emails": {
+            "types": "./emails.ts",
+            "import": "./emails.ts"
+        },
+        "./notifications": {
+            "types": "./notifications.ts",
+            "import": "./notifications.ts"
+        },
+        "./refunds": {
+            "types": "./refunds.ts",
+            "import": "./refunds.ts"
+        },
+        "./order-management": {
+            "types": "./order-management.ts",
+            "import": "./order-management.ts"
         }
     },
     "scripts": {

@@ -101,6 +101,32 @@ export type CheckoutContract = [
     Expect<Equal<ErrorFor<PreviewCheckout, 503>["value"], ApiError>>,
 ];
 
+type ListOrders = Awaited<ReturnType<Api["orders"]["get"]>>;
+type GetOrder = Awaited<ReturnType<ReturnType<Api["orders"]>["get"]>>;
+type RequestRefund = Awaited<ReturnType<ReturnType<Api["orders"]>["refunds"]["post"]>>;
+type RetryNotification = Awaited<
+    ReturnType<ReturnType<ReturnType<Api["orders"]>["notifications"]>["retry"]["post"]>
+>;
+type RetryRefund = Awaited<
+    ReturnType<ReturnType<ReturnType<Api["orders"]>["refunds"]>["retry"]["post"]>
+>;
+type OrderStatus = "pending_payment" | "confirmed" | "expired" | "refunded";
+type RefundStatus = "pending" | "processing" | "succeeded" | "failed";
+
+export type OrdersContract = [
+    Expect<Equal<Data<ListOrders>["nextCursor"], string | null>>,
+    Expect<Equal<Data<ListOrders>["items"][number]["status"], OrderStatus>>,
+    Expect<Equal<Data<ListOrders>["items"][number]["refundStatus"], RefundStatus | null>>,
+    Expect<Equal<Data<GetOrder>["availableActions"], ("pay" | "refund")[]>>,
+    Expect<Equal<Data<GetOrder>["notifications"][number]["availableActions"], "retry"[]>>,
+    Expect<Equal<Data<GetOrder>["refund"]["status"], RefundStatus | null>>,
+    Expect<Equal<Data<RequestRefund>["status"], "pending">>,
+    Expect<Equal<ErrorFor<RequestRefund, 409>["value"], ApiError>>,
+    Expect<Equal<Data<RetryNotification>["generation"], number>>,
+    Expect<Equal<Data<RetryRefund>, { id: string; status: "pending"; generation: number }>>,
+    Expect<Equal<Data<GetOrder>["refund"]["requests"][number]["availableActions"], "retry"[]>>,
+];
+
 export function requestContract(client: Api) {
     return [
         client.products.get({
@@ -131,5 +157,8 @@ export function requestContract(client: Api) {
         client.customers.identify.post({}),
         // @ts-expect-error products are read-only
         client.products.post({}),
+        client.orders.get({ query: { status: "confirmed", search: "ava", limit: 10 } }),
+        // @ts-expect-error unknown order statuses are not part of the contract
+        client.orders.get({ query: { status: "lost" } }),
     ];
 }

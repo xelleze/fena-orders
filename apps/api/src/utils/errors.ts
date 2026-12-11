@@ -38,6 +38,12 @@ const DEFAULT_HTTP_STATUS: Partial<Record<ErrorCodeValue, ErrorHttpStatus>> = {
     [ErrorCode.ORDER_EXPIRED]: 409,
     [ErrorCode.COUPON_ALREADY_REDEEMED]: 409,
     [ErrorCode.IDEMPOTENCY_KEY_REUSED]: 409,
+    [ErrorCode.ORDER_NOT_REFUNDABLE]: 409,
+    [ErrorCode.REFUND_WINDOW_CLOSED]: 409,
+    [ErrorCode.REFUND_IN_PROGRESS]: 409,
+    [ErrorCode.REFUND_RECOVERY_REQUIRED]: 409,
+    [ErrorCode.REFUND_NOT_RETRYABLE]: 409,
+    [ErrorCode.NOTIFICATION_NOT_RETRYABLE]: 409,
 };
 
 /** 503s whose own message is safe and more useful to clients than the generic one. */

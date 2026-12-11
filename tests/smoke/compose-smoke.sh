@@ -37,6 +37,14 @@ wait_until_stopped() {
     fail "$1 did not stop within 60s"
 }
 
+wait_for_sql() {
+    for _ in $(seq 1 30); do
+        [ "$(sql "$1")" = "$2" ] && return 0
+        sleep 1
+    done
+    fail "$3"
+}
+
 wait_for_zero_connections() {
     for _ in $(seq 1 20); do
         [ "$(connections "$1")" = 0 ] && return 0
@@ -151,6 +159,15 @@ paid="$(curl -fsS -H 'content-type: application/json' -H 'idempotency-key: smoke
 grep -q '"status":"confirmed"' <<<"$paid" || fail "the paid order is not confirmed"
 [ "$(sql "SELECT completed_orders_count FROM customers WHERE email = 'liam.obrien@example.ie'")" -gt 0 ] || fail "the completed count did not change"
 pass "orders are created, paid and scheduled for expiry through the web origin"
+
+wait_for_sql "SELECT status FROM notifications WHERE order_id = '$order_id' AND type = 'order_confirmation'" sent \
+    "the worker did not send the order confirmation"
+curl -fsS -H 'content-type: application/json' -H 'idempotency-key: smoke-refund-1' -d '{}' "$WEB/api/orders/$order_id/refunds" >/dev/null ||
+    fail "the refund request failed"
+wait_for_sql "SELECT status FROM orders WHERE id = '$order_id'" refunded "the worker did not complete the refund"
+wait_for_sql "SELECT status FROM notifications WHERE order_id = '$order_id' AND type = 'refund_confirmation'" sent \
+    "the worker did not send the refund confirmation"
+pass "the worker sends confirmation emails and completes refunds"
 
 [ "$(connections orders-worker)" -gt 0 ] || fail "the worker holds no connections"
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
