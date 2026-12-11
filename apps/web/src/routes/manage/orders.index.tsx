@@ -68,7 +68,7 @@ function OrdersListRoute() {
                     <Input
                         id="order-search"
                         type="search"
-                        placeholder="Search by order id, customer name or email"
+                        placeholder="Search by reference, order id, name or email"
                         className="h-9 bg-white"
                         value={searchText}
                         onChange={(event) => setSearchText(event.target.value)}

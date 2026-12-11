@@ -101,10 +101,11 @@ async function composeMessage(
                 customerName: order.customerName,
                 recipientEmail: notification.recipientEmail,
                 currency: order.currency,
+                vatRateBps: order.vatRateBps,
                 lines: items.map((item) => ({
                     name: item.productName,
                     quantity: item.quantity,
-                    totalMinor: item.totalMinor,
+                    subtotalMinor: item.subtotalMinor,
                 })),
                 totals: order,
             }),

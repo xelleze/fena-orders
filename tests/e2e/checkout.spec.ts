@@ -69,6 +69,22 @@ test("checks out with coupons, recovers from a declined payment and confirms the
     });
 });
 
+test("clears a failed customer lookup when the email changes", async ({ page }) => {
+    await page.goto("/?category=electronics");
+    await page.getByRole("button", { name: "Add 27-inch 4K Monitor to cart" }).click();
+    await page.getByRole("link", { name: /^Cart, 1 item$/u }).click();
+    await page.getByRole("link", { name: "Go to checkout" }).click();
+
+    await identify(page, "nobody@example.com");
+    const notFound = page.getByText("We couldn't find a customer with that email.");
+    await expect(notFound).toBeVisible();
+    await page.getByLabel("Email address").fill("not-an-email");
+    await expect(notFound).toBeHidden();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByText("Enter a valid email address")).toBeVisible();
+    await expect(notFound).toBeHidden();
+});
+
 test("asks the customer to confirm again when the price changes before ordering", async ({ page }) => {
     const { shopper } = customers();
 

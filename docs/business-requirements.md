@@ -163,7 +163,9 @@ real.
 
 - **NOT-01:** Order and refund confirmation emails are created, with their delivery job, in the
   same transaction as the payment or refund success. They are rendered from the immutable snapshot
-  in HTML and plain text.
+  in HTML and plain text, and name the order by the reference the web app shows. The order
+  confirmation lists each line before discounts and VAT, then the items subtotal, discounts,
+  shipping, VAT with its rate, and the total paid.
 - **NOT-02:** Delivery is asynchronous. A failed email never changes an order, payment or refund.
 - **NOT-03:** Each attempt holds a lease on the notification and calls the provider outside any
   transaction, with a 10-second timeout. Duplicate, stale and late jobs change nothing.
@@ -192,7 +194,9 @@ real.
 ## 10. Order management and the web app
 
 - **MGT-01:** Orders are listed newest first, with a status filter (an overdue pending order counts
-  as expired), search by exact order id or part of the customer's email or name, and pagination.
+  as expired), search by exact order id, displayed order reference (the id's last eight hex
+  digits, which several orders may share, so every match is listed) or part of the customer's
+  email or name, and pagination.
 - **MGT-02:** Order details show the snapshot, payment status, payment attempts, refund requests and
   refund, emails, the customer's live statistics, and the actions the backend currently allows.
 - **MGT-03:** The browser shows prices, totals, statuses, deadlines and actions as the API returns

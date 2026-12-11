@@ -110,9 +110,10 @@ export function CustomerStep({
                                             aria-invalid={invalid || notFound}
                                             aria-describedby="email-feedback"
                                             onBlur={field.handleBlur}
-                                            onChange={(event) =>
-                                                field.handleChange(event.target.value.trim())
-                                            }
+                                            onChange={(event) => {
+                                                if (identify.isError) identify.reset();
+                                                field.handleChange(event.target.value.trim());
+                                            }}
                                         />
                                         <form.Subscribe selector={(state) => state.isSubmitting}>
                                             {(isSubmitting) => (

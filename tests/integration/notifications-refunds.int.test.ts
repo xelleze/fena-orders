@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { recoverNotificationJobs } from "@orders/application/notifications";
 import { recoverRefundJobs, type RefundProvider } from "@orders/application/refunds";
 import { coupons, customers, products } from "@orders/db/schema";
+import { orderReference } from "@orders/domain/order";
 import {
     createQueueClient,
     notificationDeliveryQueue,
@@ -201,8 +202,10 @@ describe("notifications, refunds and order management", () => {
                 notification.id,
             ]);
             const [delivery] = deliveries.rows;
-            expect(delivery?.subject).toBe(`Order confirmed: ${order.id}`);
-            expect(delivery?.text_body).toContain(`Total paid: €${(order.totals.totalMinor / 100).toFixed(2)}`);
+            expect(delivery?.subject).toBe(`Order confirmed: ${orderReference(order.id)}`);
+            expect(delivery?.text_body).toContain(
+                `Total paid (incl. VAT): €${(order.totals.totalMinor / 100).toFixed(2)}`,
+            );
             expect(delivery?.html_body).toContain("Lamp &lt;");
             expect(delivery?.html_body).not.toContain("Lamp <");
         });
@@ -599,6 +602,32 @@ describe("notifications, refunds and order management", () => {
             expect(byId.body.items.map((item: Json) => item.id)).toEqual([ids[1]]);
             expect((await get("/orders?cursor=bm90LWEtdXVpZA")).status).toBe(422);
             expect((await get("/orders?status=lost")).status).toBe(422);
+        });
+
+        it("finds orders by the displayed reference and lists every order sharing it", async () => {
+            const customer = await newCustomer();
+            const product = await newProduct();
+            const request = { email: customer.email, items: [{ productId: product.id, quantity: 1 }] };
+            const { fingerprint } = (await (await api.post("/checkout/preview", request)).json()) as {
+                fingerprint: string;
+            };
+            const id = (await post("/orders", { ...request, fingerprint })).body.id as string;
+            const twin = `00000000${id.slice(8)}`;
+            await fixtures.database.pool.query(
+                `INSERT INTO orders
+                 SELECT (jsonb_populate_record(NULL::orders, to_jsonb(orders) || jsonb_build_object('id', $2::uuid))).*
+                 FROM orders WHERE id = $1`,
+                [id, twin],
+            );
+            const reference = orderReference(id);
+
+            const upper = await get(`/orders?search=${reference}`);
+            const lower = await get(`/orders?search=${reference.toLowerCase()}`);
+            const partial = await get(`/orders?search=${reference.slice(1)}`);
+
+            expect(upper.body.items.map((item: Json) => item.id)).toEqual([id, twin]);
+            expect(lower.body.items.map((item: Json) => item.id)).toEqual([id, twin]);
+            expect(partial.body.items).toEqual([]);
         });
     });
 });

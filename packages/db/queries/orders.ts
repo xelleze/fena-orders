@@ -1,4 +1,4 @@
-import type { OrderStatus } from "@orders/domain/order";
+import { ORDER_REFERENCE_PATTERN, type OrderStatus } from "@orders/domain/order";
 import {
     type PaymentAttemptStatus,
     REFUND_WINDOW_DAYS,
@@ -444,9 +444,11 @@ function statusCondition(status: OrderStatus) {
 function searchCondition(search: string) {
     const pattern = `%${search.replaceAll(/[\\%_]/gu, (match) => `\\${match}`)}%`;
     const text = sql`(${orders.customerEmail} ILIKE ${pattern} OR ${orders.customerName} ILIKE ${pattern})`;
-    return UUID.test(search)
-        ? sql`(${orders.id} = ${search.toLowerCase()}::uuid OR ${text})`
-        : text;
+    if (UUID.test(search)) return sql`(${orders.id} = ${search.toLowerCase()}::uuid OR ${text})`;
+    if (ORDER_REFERENCE_PATTERN.test(search)) {
+        return sql`(right(${orders.id}::text, 8) = ${search.toLowerCase()} OR ${text})`;
+    }
+    return text;
 }
 
 /** Newest first: UUIDv7 ids sort by creation time, so the last id is the cursor. */

@@ -10,7 +10,7 @@ test("finds a paid order, refunds it and follows the asynchronous refund", async
     await payOrder(request, order.id);
 
     await page.goto("/manage/orders");
-    await page.getByLabel("Search orders").fill(irish.email);
+    await page.getByLabel("Search orders").fill(reference(order.id));
     await expect(page).toHaveURL(/q=/u);
     await page.getByRole("link", { name: "Confirmed" }).click();
     await expect(page).toHaveURL(/status=confirmed/u);
