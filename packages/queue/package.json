@@ -1,0 +1,28 @@
+{
+    "name": "@orders/queue",
+    "private": true,
+    "type": "module",
+    "main": "index.ts",
+    "types": "index.ts",
+    "exports": {
+        ".": {
+            "types": "./index.ts",
+            "import": "./index.ts"
+        }
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@opentelemetry/core": "^2.12.1",
+        "@orders/db": "workspace:*",
+        "@orders/errors": "workspace:*",
+        "arktype": "^3.0.6",
+        "drizzle-orm": "1.0.0-rc.5-ab785fc",
+        "pg-boss": "^12.41.0"
+    },
+    "devDependencies": {
+        "@orders/tsconfig": "workspace:*",
+        "@types/node": "^22.20.8"
+    }
+}

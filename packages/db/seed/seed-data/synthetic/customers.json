@@ -1,0 +1,61 @@
+[
+    {
+        "id": "syn-cus-001",
+        "name": "Ava Thompson",
+        "email": "ava.thompson@example.com",
+        "deliveryCountry": "GB",
+        "orderCurrency": "GBP",
+        "completedOrdersCount": 3,
+        "abandonedOrdersCount": 1,
+        "discountCoupons": [
+            { "code": "WELCOME10", "expired": false, "discountPercentage": 10, "category": null },
+            {
+                "code": "FURN15",
+                "expired": false,
+                "discountPercentage": 15,
+                "category": "furniture"
+            }
+        ]
+    },
+    {
+        "id": "syn-cus-002",
+        "name": "Liam O'Brien",
+        "email": "liam.obrien@example.ie",
+        "deliveryCountry": "IE",
+        "orderCurrency": "EUR",
+        "completedOrdersCount": 0,
+        "abandonedOrdersCount": 0,
+        "discountCoupons": [
+            { "code": "welcome10", "expired": false, "discountPercentage": 10, "category": null },
+            {
+                "code": "TECH20",
+                "expired": false,
+                "discountPercentage": 20,
+                "category": "electronics"
+            }
+        ]
+    },
+    {
+        "id": "syn-cus-003",
+        "name": "Noah Walsh",
+        "email": " Noah.Walsh@Example.com ",
+        "deliveryCountry": "GB",
+        "orderCurrency": "EUR",
+        "completedOrdersCount": 5,
+        "abandonedOrdersCount": 2,
+        "discountCoupons": [
+            { "code": "SUMMER25", "expired": true, "discountPercentage": 25, "category": null },
+            { "code": "LOYAL12", "expired": false, "discountPercentage": 12.5, "category": null }
+        ]
+    },
+    {
+        "id": "syn-cus-004",
+        "name": "Mia Byrne",
+        "email": "mia.byrne@example.ie",
+        "deliveryCountry": "IE",
+        "orderCurrency": "GBP",
+        "completedOrdersCount": 0,
+        "abandonedOrdersCount": 4,
+        "discountCoupons": []
+    }
+]

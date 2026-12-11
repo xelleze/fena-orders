@@ -1,0 +1,69 @@
+{
+    "name": "@orders/domain",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./reference": {
+            "types": "./reference.ts",
+            "import": "./reference.ts"
+        },
+        "./customer": {
+            "types": "./customer.ts",
+            "import": "./customer.ts"
+        },
+        "./coupon": {
+            "types": "./coupon.ts",
+            "import": "./coupon.ts"
+        },
+        "./order": {
+            "types": "./order.ts",
+            "import": "./order.ts"
+        },
+        "./decimal": {
+            "types": "./decimal.ts",
+            "import": "./decimal.ts"
+        },
+        "./money": {
+            "types": "./money.ts",
+            "import": "./money.ts"
+        },
+        "./fx": {
+            "types": "./fx.ts",
+            "import": "./fx.ts"
+        },
+        "./price-resolution": {
+            "types": "./price-resolution.ts",
+            "import": "./price-resolution.ts"
+        },
+        "./pricing-policy": {
+            "types": "./pricing-policy.ts",
+            "import": "./pricing-policy.ts"
+        },
+        "./checkout-input": {
+            "types": "./checkout-input.ts",
+            "import": "./checkout-input.ts"
+        },
+        "./checkout-pricing": {
+            "types": "./checkout-pricing.ts",
+            "import": "./checkout-pricing.ts"
+        },
+        "./product": {
+            "types": "./product.ts",
+            "import": "./product.ts"
+        },
+        "./payment": {
+            "types": "./payment.ts",
+            "import": "./payment.ts"
+        },
+        "./notification": {
+            "types": "./notification.ts",
+            "import": "./notification.ts"
+        }
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@orders/tsconfig": "workspace:*"
+    }
+}

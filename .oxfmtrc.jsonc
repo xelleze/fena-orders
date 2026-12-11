@@ -1,0 +1,13 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "tabWidth": 4,
+    "overrides": [
+        {
+            "files": ["*.test.ts", "*.spec.ts", "*.test.tsx", "*.spec.tsx"],
+            "options": {
+                "printWidth": 120,
+            },
+        },
+    ],
+    "ignorePatterns": ["**/routeTree.gen.ts", "**/migrations/**", "docs/**"],
+}

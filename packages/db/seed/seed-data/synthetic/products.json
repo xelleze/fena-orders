@@ -1,0 +1,74 @@
+[
+    {
+        "id": "syn-prd-001",
+        "name": "Oak Dining Table",
+        "shortDescription": "Solid oak table seating six.",
+        "inStock": 5,
+        "allowSellingWhenOutOfStock": false,
+        "category": "furniture",
+        "priceList": { "gbpMinor": 49900, "eurMinor": 57900 }
+    },
+    {
+        "id": "syn-prd-002",
+        "name": "Walnut Bookshelf",
+        "shortDescription": "Five-shelf walnut bookcase.",
+        "inStock": 0,
+        "allowSellingWhenOutOfStock": false,
+        "category": "furniture",
+        "priceList": { "gbpMinor": 18900, "eurMinor": 21900 }
+    },
+    {
+        "id": "syn-prd-003",
+        "name": "Ergonomic Office Chair",
+        "shortDescription": "Made to order; ships when restocked.",
+        "inStock": -2,
+        "allowSellingWhenOutOfStock": true,
+        "category": "furniture",
+        "priceList": { "gbpMinor": 25900 }
+    },
+    {
+        "id": "syn-prd-004",
+        "name": "Noise-Cancelling Headphones",
+        "shortDescription": "Over-ear wireless headphones.",
+        "inStock": 25,
+        "allowSellingWhenOutOfStock": false,
+        "category": "electronics",
+        "priceList": { "eurMinor": 29900 }
+    },
+    {
+        "id": "syn-prd-005",
+        "name": "USB-C Cable",
+        "shortDescription": "Complimentary 1 m charging cable.",
+        "inStock": 100,
+        "allowSellingWhenOutOfStock": false,
+        "category": "electronics",
+        "priceList": { "gbpMinor": 0, "eurMinor": 0 }
+    },
+    {
+        "id": "syn-prd-006",
+        "name": "27-inch 4K Monitor",
+        "shortDescription": "IPS monitor; backorders accepted.",
+        "inStock": 0,
+        "allowSellingWhenOutOfStock": true,
+        "category": "electronics",
+        "priceList": { "gbpMinor": 32900, "eurMinor": 37900 }
+    },
+    {
+        "id": "syn-prd-007",
+        "name": "Gift Wrapping",
+        "shortDescription": "Recycled paper wrapping for one item.",
+        "inStock": 1000,
+        "allowSellingWhenOutOfStock": false,
+        "category": null,
+        "priceList": { "gbpMinor": 299, "eurMinor": 349 }
+    },
+    {
+        "id": "syn-prd-008",
+        "name": "Brass Desk Lamp",
+        "shortDescription": "Discontinued; no current price.",
+        "inStock": 3,
+        "allowSellingWhenOutOfStock": false,
+        "category": null,
+        "priceList": {}
+    }
+]

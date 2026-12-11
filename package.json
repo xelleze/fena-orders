@@ -1,0 +1,51 @@
+{
+    "name": "orders",
+    "private": true,
+    "workspaces": [
+        "apps/*",
+        "packages/*",
+        "tests"
+    ],
+    "type": "module",
+    "scripts": {
+        "prepare": "husky",
+        "build": "turbo build",
+        "dev": "turbo dev",
+        "typecheck": "turbo typecheck",
+        "fmt": "oxfmt",
+        "lint": "oxlint --fix",
+        "lint:check": "oxlint --deny-warnings",
+        "fix": "oxfmt && oxlint --fix",
+        "knip": "knip",
+        "sherif": "bunx sherif@latest",
+        "test": "vitest run --project unit",
+        "test:integration": "vitest run --project integration",
+        "test:smoke": "bash tests/smoke/compose-smoke.sh",
+        "db:migrate": "bun run --cwd apps/worker migrate",
+        "db:seed": "bun run --cwd apps/worker seed"
+    },
+    "devDependencies": {
+        "eslint-plugin-react-hooks": "^7.1.1",
+        "husky": "^9.1.7",
+        "knip": "^6.55.0",
+        "lint-staged": "^17.7.0",
+        "oxfmt": "^0.82.0",
+        "oxlint": "^1.97.0",
+        "turbo": "^2.11.14",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2"
+    },
+    "lint-staged": {
+        "*.{ts,tsx,js,jsx}": [
+            "bun run fmt",
+            "bun run lint"
+        ]
+    },
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "packageManager": "bun@1.4.5",
+    "patchedDependencies": {
+        "@base-ui/react@1.9.0": "patches/@base-ui%2Freact@1.9.0.patch"
+    }
+}

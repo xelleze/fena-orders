@@ -1,0 +1,1 @@
+ALTER TABLE "coupons" ADD CONSTRAINT "coupons_code_format_check" CHECK ("code" ~ '^[A-Za-z0-9_-]{1,64}$');

@@ -1,0 +1,40 @@
+{
+    "name": "@orders/api",
+    "type": "module",
+    "main": "src/server.ts",
+    "types": "src/server.ts",
+    "exports": {
+        ".": {
+            "types": "./src/server.ts",
+            "import": "./src/server.ts"
+        }
+    },
+    "scripts": {
+        "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+        "build": "tsdown",
+        "start": "NODE_ENV=production node dist/server.mjs",
+        "typecheck": "tsc --noEmit",
+        "fx:live-check": "tsx scripts/fx-live-check.ts"
+    },
+    "dependencies": {
+        "@elysia/cors": "2.0.0-rc.1",
+        "@elysia/node": "2.0.0-rc.2",
+        "@elysia/opentelemetry": "2.0.0-rc.0",
+        "@orders/application": "workspace:*",
+        "@orders/db": "workspace:*",
+        "@orders/domain": "workspace:*",
+        "@orders/errors": "workspace:*",
+        "@orders/providers": "workspace:*",
+        "@orders/telemetry": "workspace:*",
+        "arktype": "^3.0.6",
+        "drizzle-orm": "1.0.0-rc.5-ab785fc",
+        "elysia": "2.0.0-rc.9",
+        "typebox": "^1.4.9"
+    },
+    "devDependencies": {
+        "@orders/tsconfig": "workspace:*",
+        "@types/node": "^22.20.8",
+        "tsdown": "^0.23.10",
+        "tsx": "^4.23.15"
+    }
+}

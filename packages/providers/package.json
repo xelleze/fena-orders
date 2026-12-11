@@ -1,0 +1,28 @@
+{
+    "name": "@orders/providers",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./frankfurter": {
+            "types": "./frankfurter.ts",
+            "import": "./frankfurter.ts"
+        },
+        "./simulated": {
+            "types": "./simulated.ts",
+            "import": "./simulated.ts"
+        }
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@orders/application": "workspace:*",
+        "@orders/domain": "workspace:*",
+        "@orders/errors": "workspace:*",
+        "arktype": "^3.0.6"
+    },
+    "devDependencies": {
+        "@orders/tsconfig": "workspace:*",
+        "@types/node": "^22.20.8"
+    }
+}

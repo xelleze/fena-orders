@@ -1,0 +1,67 @@
+{
+    "name": "@orders/db",
+    "type": "module",
+    "main": "index.ts",
+    "types": "index.ts",
+    "exports": {
+        ".": {
+            "types": "./index.ts",
+            "import": "./index.ts"
+        },
+        "./schema": {
+            "types": "./schema/index.ts",
+            "import": "./schema/index.ts"
+        },
+        "./errors": {
+            "types": "./errors.ts",
+            "import": "./errors.ts"
+        },
+        "./transaction": {
+            "types": "./transaction.ts",
+            "import": "./transaction.ts"
+        },
+        "./seed": {
+            "types": "./seed/index.ts",
+            "import": "./seed/index.ts"
+        },
+        "./migrations": {
+            "types": "./migrate.ts",
+            "import": "./migrate.ts"
+        },
+        "./queries/products": {
+            "types": "./queries/products.ts",
+            "import": "./queries/products.ts"
+        },
+        "./queries/customers": {
+            "types": "./queries/customers.ts",
+            "import": "./queries/customers.ts"
+        },
+        "./queries/coupons": {
+            "types": "./queries/coupons.ts",
+            "import": "./queries/coupons.ts"
+        },
+        "./queries/exchange-rates": {
+            "types": "./queries/exchange-rates.ts",
+            "import": "./queries/exchange-rates.ts"
+        }
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "db:generate": "bunx drizzle-kit generate",
+        "db:migrate": "bunx drizzle-kit migrate",
+        "dev": "docker-compose up"
+    },
+    "dependencies": {
+        "@orders/domain": "workspace:*",
+        "@orders/errors": "workspace:*",
+        "arktype": "^3.0.6",
+        "drizzle-orm": "1.0.0-rc.5-ab785fc",
+        "pg": "^8.23.1"
+    },
+    "devDependencies": {
+        "@orders/tsconfig": "workspace:*",
+        "@types/node": "^22.20.8",
+        "@types/pg": "^8.23.1",
+        "drizzle-kit": "1.0.0-rc.5-ab785fc"
+    }
+}

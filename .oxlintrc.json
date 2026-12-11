@@ -1,0 +1,69 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "react-perf", "import"],
+    "jsPlugins": [
+        {
+            "name": "react-hooks-js",
+            "specifier": "eslint-plugin-react-hooks"
+        }
+    ],
+    "categories": {
+        "correctness": "error",
+        "suspicious": "warn",
+        "pedantic": "warn",
+        "perf": "warn"
+    },
+    "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint-plugin-react/react-in-jsx-scope": "off",
+        "eslint/no-shadow": "off",
+        "eslint/no-inline-comments": "off",
+        "eslint/max-classes-per-file": "off",
+        "eslint/max-lines": "off",
+        "eslint/no-warning-comments": "off",
+        "eslint/eqeqeq": ["warn", "smart"],
+        "eslint/max-depth": "off",
+        "import/max-dependencies": "off",
+        "import/no-named-as-default": "off",
+        "import/no-unassigned-import": [
+            "warn",
+            {
+                "allow": ["**/*.css", "**/*polyfill"]
+            }
+        ],
+        "react-hooks-js/set-state-in-render": "error",
+        "react-hooks-js/immutability": "error",
+        "react-hooks-js/refs": "error",
+        "react-hooks-js/purity": "error",
+        "react-hooks-js/hooks": "error",
+        "react-hooks-js/set-state-in-effect": "error",
+        "react-hooks-js/globals": "error",
+        "react-hooks-js/error-boundaries": "error",
+        "react-hooks-js/preserve-manual-memoization": "error",
+        "react-hooks-js/unsupported-syntax": "error",
+        "react-hooks-js/component-hook-factories": "error",
+        "react-hooks-js/static-components": "error",
+        "react-hooks-js/use-memo": "error",
+        "react-hooks-js/void-use-memo": "error",
+        "react-hooks-js/incompatible-library": "error",
+        "react-hooks-js/todo": "error"
+    },
+    "overrides": [
+        {
+            "files": ["tests/**/*.ts"],
+            "rules": {
+                "eslint/no-await-in-loop": "off"
+            }
+        }
+    ],
+    "env": {
+        "builtin": true
+    },
+    "ignorePatterns": [
+        "**/node_modules",
+        "**/dist",
+        "**/.build",
+        "**/*.d.ts",
+        "**/routeTree.gen.ts"
+    ]
+}

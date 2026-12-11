@@ -1,0 +1,29 @@
+{
+    "$schema": "https://turborepo.com/schema.json",
+    "globalEnv": [
+        "DATABASE_URL",
+        "DATABASE_POOL_MAX",
+        "QUEUE_POOL_MAX",
+        "LOG_LEVEL",
+        "VITE_API_URL"
+    ],
+    "globalDependencies": [".env", ".env.*"],
+    "agentGuidance": false,
+    "tasks": {
+        "typecheck": {
+            "dependsOn": ["^typecheck"]
+        },
+        "build": {
+            "dependsOn": ["^build", "typecheck"],
+            "outputs": ["dist/**"]
+        },
+        "dev": {
+            "cache": false,
+            "persistent": true
+        },
+        "@orders/web#build": {
+            "dependsOn": ["typecheck"],
+            "outputs": ["dist/**"]
+        }
+    }
+}

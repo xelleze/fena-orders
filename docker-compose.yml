@@ -1,0 +1,132 @@
+x-database-url: &database-url postgres://${POSTGRES_USER:-dev}:${POSTGRES_PASSWORD:-dev}@db:5432/${POSTGRES_DB:-orders_db}
+
+x-worker-image: &worker-image
+    image: orders-worker:local
+    build:
+        context: .
+        target: worker
+
+services:
+    db:
+        image: postgres:18.1-alpine
+        shm_size: 1g
+        restart: always
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "pg_isready",
+                    "-U",
+                    "${POSTGRES_USER:-dev}",
+                    "-d",
+                    "${POSTGRES_DB:-orders_db}",
+                ]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER:-dev}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev}
+            POSTGRES_DB: ${POSTGRES_DB:-orders_db}
+        ports:
+            - "${POSTGRES_PORT:-5432}:5432"
+        command: |
+            postgres
+            -c wal_level=logical
+            -c max_wal_senders=10
+            -c max_replication_slots=5
+            -c hot_standby=on
+            -c hot_standby_feedback=on
+        volumes:
+            - postgres_data:/var/lib/postgresql
+
+    migrate:
+        <<: *worker-image
+        profiles: [app]
+        command: ["node", "dist/migrate.mjs"]
+        restart: "no"
+        environment:
+            DATABASE_URL: *database-url
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+        depends_on:
+            db:
+                condition: service_healthy
+
+    api:
+        image: orders-api:local
+        build:
+            context: .
+            target: api
+        profiles: [app]
+        restart: unless-stopped
+        stop_grace_period: 15s
+        environment:
+            DATABASE_URL: *database-url
+            DATABASE_POOL_MAX: ${API_DATABASE_POOL_MAX:-10}
+            CLIENT_URL: http://localhost:${WEB_PORT:-3001}
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            NODE_ENV: ${NODE_ENV:-production}
+            TRACE_EXPORTER: ${TRACE_EXPORTER:-none}
+            AXIOM_TOKEN:
+            AXIOM_TRACES_URL:
+            FX_PROVIDER: ${FX_PROVIDER:-simulated}
+            FX_SIMULATED_RATE:
+            FRANKFURTER_BASE_URL:
+            FX_FAILURE_COOLDOWN_SECONDS:
+        ports:
+            - "${API_PORT:-3000}:3000"
+        healthcheck:
+            test:
+                - CMD
+                - node
+                - -e
+                - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+            interval: 5s
+            timeout: 3s
+            retries: 12
+        depends_on:
+            db:
+                condition: service_healthy
+            migrate:
+                condition: service_completed_successfully
+
+    worker:
+        <<: *worker-image
+        profiles: [app]
+        restart: unless-stopped
+        stop_grace_period: 45s
+        environment:
+            DATABASE_URL: *database-url
+            DATABASE_POOL_MAX: ${WORKER_DATABASE_POOL_MAX:-5}
+            QUEUE_POOL_MAX: ${WORKER_QUEUE_POOL_MAX:-4}
+            LOG_LEVEL: ${LOG_LEVEL:-info}
+            NODE_ENV: ${NODE_ENV:-production}
+            TRACE_EXPORTER: ${TRACE_EXPORTER:-none}
+            AXIOM_TOKEN:
+            AXIOM_TRACES_URL:
+        depends_on:
+            db:
+                condition: service_healthy
+            migrate:
+                condition: service_completed_successfully
+
+    web:
+        image: orders-web:local
+        build:
+            context: .
+            target: web
+        profiles: [app]
+        restart: unless-stopped
+        ports:
+            - "${WEB_PORT:-3001}:8080"
+        healthcheck:
+            test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+            interval: 5s
+            timeout: 3s
+            retries: 12
+        depends_on:
+            api:
+                condition: service_healthy
+
+volumes:
+    postgres_data:

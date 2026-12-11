@@ -1,0 +1,4 @@
+services:
+    migrate:
+        environment:
+            DATABASE_URL: postgres://${POSTGRES_USER:-dev}:${POSTGRES_PASSWORD:-dev}@db:5432/database_that_does_not_exist

@@ -1,0 +1,27 @@
+{
+    "name": "@orders/tests",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@opentelemetry/api": "^1.10.0",
+        "@opentelemetry/sdk-trace-node": "^2.12.1",
+        "@orders/application": "workspace:*",
+        "@orders/db": "workspace:*",
+        "@orders/domain": "workspace:*",
+        "@orders/errors": "workspace:*",
+        "@orders/providers": "workspace:*",
+        "@orders/queue": "workspace:*",
+        "@orders/telemetry": "workspace:*",
+        "@orders/tsconfig": "workspace:*",
+        "@orders/worker": "workspace:*",
+        "@types/node": "^22.20.8",
+        "@types/pg": "^8.23.1",
+        "arktype": "^3.0.6",
+        "drizzle-orm": "1.0.0-rc.5-ab785fc",
+        "pg": "^8.23.1",
+        "vitest": "^5.1.2"
+    }
+}

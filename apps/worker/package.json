@@ -1,0 +1,36 @@
+{
+    "name": "@orders/worker",
+    "private": true,
+    "type": "module",
+    "main": "src/worker.ts",
+    "types": "src/worker.ts",
+    "exports": {
+        ".": {
+            "types": "./src/worker.ts",
+            "import": "./src/worker.ts"
+        }
+    },
+    "scripts": {
+        "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+        "build": "tsdown",
+        "start": "NODE_ENV=production node dist/main.mjs",
+        "migrate": "tsx --env-file-if-exists=.env src/migrate.ts",
+        "seed": "tsx --env-file-if-exists=.env src/seed.ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@opentelemetry/api": "^1.10.0",
+        "@orders/db": "workspace:*",
+        "@orders/queue": "workspace:*",
+        "@orders/telemetry": "workspace:*",
+        "arktype": "^3.0.6",
+        "pg-boss": "^12.41.0"
+    },
+    "devDependencies": {
+        "@orders/tsconfig": "workspace:*",
+        "@types/node": "^22.20.8",
+        "tsdown": "^0.23.10",
+        "tsx": "^4.23.15",
+        "vitest": "^5.1.2"
+    }
+}

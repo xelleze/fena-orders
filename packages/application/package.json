@@ -1,0 +1,43 @@
+{
+    "name": "@orders/application",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./catalog": {
+            "types": "./catalog.ts",
+            "import": "./catalog.ts"
+        },
+        "./checkout": {
+            "types": "./checkout.ts",
+            "import": "./checkout.ts"
+        },
+        "./customers": {
+            "types": "./customers.ts",
+            "import": "./customers.ts"
+        },
+        "./exchange-rates": {
+            "types": "./exchange-rates.ts",
+            "import": "./exchange-rates.ts"
+        },
+        "./logger": {
+            "types": "./logger.ts",
+            "import": "./logger.ts"
+        },
+        "./pagination": {
+            "types": "./pagination.ts",
+            "import": "./pagination.ts"
+        }
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@orders/db": "workspace:*",
+        "@orders/domain": "workspace:*",
+        "@orders/errors": "workspace:*"
+    },
+    "devDependencies": {
+        "@orders/tsconfig": "workspace:*",
+        "@types/node": "^22.20.8"
+    }
+}

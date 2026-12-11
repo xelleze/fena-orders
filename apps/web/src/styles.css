@@ -1,0 +1,334 @@
+@import "tailwindcss";
+
+/* Tailwind's own `hover:` only checks `(hover: hover)`, so a stylus or a touch laptop can keep a hover stuck after a tap. */
+@custom-variant hover {
+    @media (hover: hover) and (pointer: fine) {
+        &:hover {
+            @slot;
+        }
+    }
+}
+
+/* The inverse of `hover:`: devices where hover styles never apply. */
+@custom-variant hover-unsupported {
+    @media (hover: none), (pointer: coarse) {
+        @slot;
+    }
+}
+
+/* Wide screen with a precise, hover-capable pointer: room for inline icon actions instead of an overflow menu. */
+@custom-variant desktop-pointer {
+    @media (width >= 40rem) and (hover: hover) and (pointer: fine) {
+        @slot;
+    }
+}
+
+@font-face {
+    font-family: "Inter Variable";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: block;
+    src: url("/fonts/inter-variable.woff2") format("woff2");
+}
+
+@theme {
+    --color-menu-trigger-hover: oklch(0.9521 0 0);
+    --color-canvas: oklch(0.97 0 none);
+
+    --text-title: 0.9375rem;
+    --text-title--line-height: 1.25rem;
+    --text-title--letter-spacing: -0.011em;
+    --text-meta: 0.8125rem;
+    --text-meta--line-height: 1.125rem;
+    --text-caption: 0.6875rem;
+    --text-caption--line-height: 0.875rem;
+    --text-caption--letter-spacing: 0.006em;
+
+    --radius-card: 1.125rem;
+    --radius-tile: 0.625rem;
+
+    --shadow-card:
+        0 0 0 0.5px oklch(0 0 none / 0.07), 0 1px 2px oklch(0 0 none / 0.04),
+        0 4px 12px -4px oklch(0 0 none / 0.05);
+    --shadow-floating:
+        0 0 0 0.5px oklch(0 0 none / 0.08), 0 1px 3px oklch(0 0 none / 0.04),
+        0 6px 16px -8px oklch(0 0 none / 0.1), inset 0 0.5px 0 oklch(1 0 none / 0.7);
+
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@utility nav-focus-ring {
+    @apply focus-visible:-outline-offset-1 focus-visible:outline-1 focus-visible:outline-blue-600;
+}
+
+@utility nav-focus-ring-muted {
+    @apply focus-visible:-outline-offset-1 focus-visible:outline-1 focus-visible:outline-zinc-300 focus-visible:bg-zinc-200/40;
+}
+
+/* Expands the click target by 0.5rem per side; hit-area-{,x-,y-,t-,r-,b-,l-}* override individual sides. */
+@utility hit-area {
+    position: relative;
+
+    &::before {
+        content: "";
+        position: absolute;
+        top: var(--hit-area-t, -0.5rem);
+        right: var(--hit-area-r, -0.5rem);
+        bottom: var(--hit-area-b, -0.5rem);
+        left: var(--hit-area-l, -0.5rem);
+        pointer-events: inherit;
+    }
+}
+
+@utility hit-area-* {
+    --hit-area-t: --spacing(--value(number) * -1);
+    --hit-area-t: calc(--value([*]) * -1);
+    --hit-area-r: --spacing(--value(number) * -1);
+    --hit-area-r: calc(--value([*]) * -1);
+    --hit-area-b: --spacing(--value(number) * -1);
+    --hit-area-b: calc(--value([*]) * -1);
+    --hit-area-l: --spacing(--value(number) * -1);
+    --hit-area-l: calc(--value([*]) * -1);
+}
+
+@utility hit-area-x-* {
+    --hit-area-r: --spacing(--value(number) * -1);
+    --hit-area-r: calc(--value([*]) * -1);
+    --hit-area-l: --spacing(--value(number) * -1);
+    --hit-area-l: calc(--value([*]) * -1);
+}
+
+@utility hit-area-y-* {
+    --hit-area-t: --spacing(--value(number) * -1);
+    --hit-area-t: calc(--value([*]) * -1);
+    --hit-area-b: --spacing(--value(number) * -1);
+    --hit-area-b: calc(--value([*]) * -1);
+}
+
+@utility hit-area-t-* {
+    --hit-area-t: --spacing(--value(number) * -1);
+    --hit-area-t: calc(--value([*]) * -1);
+}
+
+@utility hit-area-r-* {
+    --hit-area-r: --spacing(--value(number) * -1);
+    --hit-area-r: calc(--value([*]) * -1);
+}
+
+@utility hit-area-b-* {
+    --hit-area-b: --spacing(--value(number) * -1);
+    --hit-area-b: calc(--value([*]) * -1);
+}
+
+@utility hit-area-l-* {
+    --hit-area-l: --spacing(--value(number) * -1);
+    --hit-area-l: calc(--value([*]) * -1);
+}
+
+/* Dev aid: outlines the hit area, green while hovered. */
+@utility hit-area-debug {
+    &::before {
+        outline: 1px dashed var(--color-blue-500);
+        background-color: color-mix(in oklch, var(--color-blue-500) 10%, transparent);
+    }
+
+    &:hover::before {
+        outline-color: var(--color-green-500);
+        background-color: color-mix(in oklch, var(--color-green-500) 10%, transparent);
+    }
+}
+
+@utility stack-layer {
+    grid-area: 1 / 1;
+}
+
+:root {
+    --font-sans:
+        "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+    --sidebar-width: 200px;
+    --surface-bg: var(--color-canvas);
+    --mobile-nav-height: 3.5rem; /* 56px */
+    --shadow-border:
+        0px 0px 0px 1px oklch(0 0 0 / 0.06), 0px 1px 2px -1px oklch(0 0 0 / 0.06),
+        0px 2px 4px 0px oklch(0 0 0 / 0.04);
+    --shadow-border-hover:
+        0px 0px 0px 1px oklch(0 0 0 / 0.08), 0px 1px 2px -1px oklch(0 0 0 / 0.08),
+        0px 2px 4px 0px oklch(0 0 0 / 0.06);
+
+    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --mobile-nav-total-height: calc(var(--mobile-nav-height) + var(--safe-area-bottom));
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.141 0.005 285.823);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.141 0.005 285.823);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.141 0.005 285.823);
+    --primary: oklch(0.21 0.006 285.885);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.967 0.001 286.375);
+    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --muted: oklch(0.967 0.001 286.375);
+    --muted-foreground: oklch(0.552 0.016 285.938);
+    --accent: oklch(0.967 0.001 286.375);
+    --accent-foreground: oklch(0.21 0.006 285.885);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.92 0.004 286.32);
+    --input: oklch(0.92 0.004 286.32);
+    --ring: oklch(0.705 0.015 286.067);
+    --chart-1: oklch(0.871 0.006 286.286);
+    --chart-2: oklch(0.552 0.016 285.938);
+    --chart-3: oklch(0.442 0.017 285.786);
+    --chart-4: oklch(0.37 0.013 285.805);
+    --chart-5: oklch(0.274 0.006 286.033);
+    --radius: 0.45rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.141 0.005 285.823);
+    --sidebar-primary: oklch(0.21 0.006 285.885);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.967 0.001 286.375);
+    --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+    --sidebar-border: oklch(0.92 0.004 286.32);
+    --sidebar-ring: oklch(0.705 0.015 286.067);
+}
+
+@layer base {
+    button:not(.disabled),
+    [role="button"]:not(:disabled),
+    a {
+        cursor: default;
+    }
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+    }
+
+    :where(.flex > *, .grid > *) {
+        min-width: 0;
+    }
+
+    html {
+        font-family: var(--font-sans);
+        font-optical-sizing: auto;
+        text-rendering: optimizeLegibility;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+    }
+
+    html,
+    body,
+    #root {
+        min-height: 100dvh;
+        width: 100%;
+    }
+
+    ul[role="list"],
+    ol[role="list"] {
+        list-style: none;
+    }
+
+    body {
+        font-size: 0.8125rem;
+        background-color: var(--surface-bg);
+        color: var(--color-zinc-950);
+        margin: 0;
+        padding: 0;
+        user-select: none;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        overflow: auto;
+        touch-action: pan-x pan-y;
+    }
+
+    /* No bounce with a mouse or trackpad; touch screens keep it, and with it pull to refresh. Only -y, so swipe to go back still works. */
+    html {
+        overscroll-behavior-y: none;
+    }
+
+    @media (any-pointer: coarse) {
+        html {
+            overscroll-behavior-y: auto;
+        }
+    }
+
+    img,
+    picture,
+    video,
+    canvas,
+    svg {
+        display: block;
+        max-width: 100%;
+    }
+
+    img {
+        user-select: none;
+        -webkit-user-drag: none;
+        -webkit-touch-callout: none;
+    }
+
+    input,
+    textarea {
+        font-variant-ligatures: no-contextual;
+    }
+
+    p {
+        text-wrap: pretty;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        text-wrap: balance;
+    }
+}
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+    --font-sans: "Inter Variable", sans-serif;
+}
