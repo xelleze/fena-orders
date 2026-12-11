@@ -58,3 +58,15 @@ export function raiseGbpPrice(productId: string, byMinor: number) {
         ]),
     );
 }
+
+/** Records a refund request as the worker leaves it after its last attempt failed. */
+export function recordFailedRefund(orderId: string) {
+    return withDatabase((client) =>
+        client.query(
+            `INSERT INTO refund_requests (payment_attempt_id, status, attempt_count, failure_code, completed_at)
+             SELECT id, 'failed', 5, 'provider_unavailable', now()
+             FROM payment_attempts WHERE order_id = $1 AND status = 'succeeded'`,
+            [orderId],
+        ),
+    );
+}

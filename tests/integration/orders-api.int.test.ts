@@ -477,6 +477,22 @@ describe("orders and payments API", () => {
     });
 
     describe("expiration", () => {
+        it("reports the database time each read was decided at, for the payment countdown", async () => {
+            const customer = await newCustomer();
+            const desk = await newProduct();
+            const order = await placeOrder(customer.email, [{ productId: desk.id, quantity: 1 }]);
+            expect(order).not.toHaveProperty("serverTime");
+
+            const before = await count("SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS count");
+            const read = (await getOrder(order.id)).body as Body & { serverTime: string };
+            const after = await count("SELECT ceil(extract(epoch FROM clock_timestamp()) * 1000)::bigint AS count");
+
+            const serverTime = Date.parse(read.serverTime);
+            expect(serverTime).toBeGreaterThanOrEqual(Number(before));
+            expect(serverTime).toBeLessThanOrEqual(Number(after));
+            expect(serverTime).toBeLessThan(Date.parse(read.expiresAt));
+        });
+
         it("refuses payment at the deadline even before the worker runs, and reads as expired", async () => {
             const customer = await newCustomer();
             const desk = await newProduct();

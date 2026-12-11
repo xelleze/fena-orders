@@ -57,5 +57,25 @@
         "completedOrdersCount": 0,
         "abandonedOrdersCount": 4,
         "discountCoupons": []
+    },
+    {
+        "id": "syn-cus-005",
+        "name": "Oliver Hughes",
+        "email": "oliver.hughes+email-bounce@example.com",
+        "deliveryCountry": "GB",
+        "orderCurrency": "GBP",
+        "completedOrdersCount": 0,
+        "abandonedOrdersCount": 0,
+        "discountCoupons": []
+    },
+    {
+        "id": "syn-cus-006",
+        "name": "Erin Doyle",
+        "email": "erin.doyle+email-flaky@example.ie",
+        "deliveryCountry": "IE",
+        "orderCurrency": "EUR",
+        "completedOrdersCount": 0,
+        "abandonedOrdersCount": 0,
+        "discountCoupons": []
     }
 ]

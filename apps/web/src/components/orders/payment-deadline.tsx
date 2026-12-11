@@ -6,13 +6,15 @@ import { cn } from "../utils";
 export function PaymentDeadline({
     createdAt,
     expiresAt,
+    clockOffsetMs,
     onElapsed,
 }: {
     createdAt: string;
     expiresAt: string;
+    clockOffsetMs: number;
     onElapsed: () => void;
 }) {
-    const now = useNow(1000);
+    const now = useNow(1000) + clockOffsetMs;
     const deadline = Date.parse(expiresAt);
     const remaining = deadline - now;
     const elapsed = remaining <= 0;

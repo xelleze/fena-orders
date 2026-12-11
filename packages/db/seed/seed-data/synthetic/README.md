@@ -22,3 +22,5 @@ They use the assessment's customer and product shapes, so the supplied files can
 | General coupons                          | `WELCOME10` (held by two customers, with identical definitions), `LOYAL12` (12.5%) |
 | Category coupons                         | `FURN15` (furniture), `TECH20` (electronics)                                       |
 | Expired coupon                           | `SUMMER25`                                                                         |
+| Email that bounces (permanent failure)   | `syn-cus-005` (`+email-bounce`)                                                    |
+| Email that fails twice, then is sent     | `syn-cus-006` (`+email-flaky`)                                                     |

@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import type { CheckoutRequest } from "./checkout";
+import { clockOffset } from "@/lib/server-clock";
 import { api } from "./client";
 import { retryTransportErrors } from "./error-utils";
 import { orderKeys } from "./keys";
@@ -9,23 +10,35 @@ const FAST_POLL_MS = 2000;
 const SLOW_POLL_MS = 10_000;
 const PENDING_PAYMENT_POLL_MS = 15_000;
 const FAST_POLL_WINDOW_MS = 60_000;
+const DEADLINE_GRACE_MS = 250;
 
-function pollSince(startedAt: string) {
-    return Date.now() - Date.parse(startedAt) < FAST_POLL_WINDOW_MS ? FAST_POLL_MS : SLOW_POLL_MS;
+function pollSince(startedAt: string, now: number) {
+    return now - Date.parse(startedAt) < FAST_POLL_WINDOW_MS ? FAST_POLL_MS : SLOW_POLL_MS;
 }
 
 const ACTIVE = new Set(["pending", "processing"]);
 
-/** Polls quickly while the worker has just been given something to do, then backs off. */
-function orderPollInterval(order: OrderDetails | undefined): number | false {
+/**
+ * Polls quickly while the worker has just been given something to do, then backs off. A pending
+ * order is read again just after its deadline, on the server's clock, so the expiry shows promptly.
+ */
+function orderPollInterval(order: OrderDetails | undefined, receivedAt: number): number | false {
     if (order === undefined) return false;
+    const now = Date.now() + clockOffset(order.serverTime, receivedAt);
     const intervals: number[] = [];
-    if (order.status === "pending_payment") intervals.push(PENDING_PAYMENT_POLL_MS);
+    if (order.status === "pending_payment") {
+        const untilDeadline = Date.parse(order.expiresAt) - now;
+        intervals.push(
+            untilDeadline > 0
+                ? Math.min(PENDING_PAYMENT_POLL_MS, untilDeadline + DEADLINE_GRACE_MS)
+                : FAST_POLL_MS,
+        );
+    }
     for (const request of order.refund.requests) {
-        if (ACTIVE.has(request.status)) intervals.push(pollSince(request.requestedAt));
+        if (ACTIVE.has(request.status)) intervals.push(pollSince(request.requestedAt, now));
     }
     for (const notification of order.notifications) {
-        if (ACTIVE.has(notification.status)) intervals.push(pollSince(notification.createdAt));
+        if (ACTIVE.has(notification.status)) intervals.push(pollSince(notification.createdAt, now));
     }
     return intervals.length === 0 ? false : Math.min(...intervals);
 }
@@ -40,7 +53,7 @@ export function orderOptions(id: string) {
         },
         staleTime: 0,
         retry: retryTransportErrors,
-        refetchInterval: (query) => orderPollInterval(query.state.data),
+        refetchInterval: (query) => orderPollInterval(query.state.data, query.state.dataUpdatedAt),
     });
 }
 

@@ -72,8 +72,8 @@ for refunds. Both queues use the pg-boss `exclusive` policy, with the singleton 
 
 - **Business records:** failed notifications and refund requests are never deleted. A manual retry
   reuses the same row.
-- **Jobs:** they are kept for inspection until the queue's `deleteAfterSeconds`, which is 7 days
-  for delivery and refund jobs (ADR 0002).
+- **Jobs:** they are kept for inspection until the queue's `deleteAfterSeconds`, which is 30 days
+  for expiration, delivery and refund jobs (ADR 0002).
 
 ### Email
 

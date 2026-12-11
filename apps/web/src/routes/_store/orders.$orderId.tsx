@@ -22,6 +22,7 @@ import { Panel, PanelBody, PanelHeader } from "@/components/panel";
 import { LoadingState, StateMessage } from "@/components/state-message";
 import { useCart } from "@/lib/cart";
 import { formatDateTime, formatMoney, formatTime, orderReference } from "@/lib/format";
+import { clockOffset } from "@/lib/server-clock";
 import { REFUND_STATUS } from "@/lib/status";
 import { useIdempotencyKey } from "@/lib/use-idempotency-key";
 
@@ -70,7 +71,11 @@ function OrderRoute() {
     return (
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
             {view.status === "pending_payment" && (
-                <PendingPayment order={view} onDeadline={() => order.refetch()} />
+                <PendingPayment
+                    order={view}
+                    clockOffsetMs={clockOffset(view.serverTime, order.dataUpdatedAt)}
+                    onDeadline={() => order.refetch()}
+                />
             )}
             {view.status === "confirmed" && <Confirmed order={view} />}
             {view.status === "expired" && <Expired order={view} />}
@@ -112,7 +117,15 @@ function useReorder(order: OrderDetails) {
     };
 }
 
-function PendingPayment({ order, onDeadline }: { order: OrderDetails; onDeadline: () => void }) {
+function PendingPayment({
+    order,
+    clockOffsetMs,
+    onDeadline,
+}: {
+    order: OrderDetails;
+    clockOffsetMs: number;
+    onDeadline: () => void;
+}) {
     const queryClient = useQueryClient();
     const idempotency = useIdempotencyKey();
     const reorder = useReorder(order);
@@ -154,6 +167,7 @@ function PendingPayment({ order, onDeadline }: { order: OrderDetails; onDeadline
                     <PaymentDeadline
                         createdAt={order.createdAt}
                         expiresAt={order.expiresAt}
+                        clockOffsetMs={clockOffsetMs}
                         onElapsed={onDeadline}
                     />
 
@@ -201,7 +215,7 @@ function PendingPayment({ order, onDeadline }: { order: OrderDetails; onDeadline
                         <div className="flex flex-col gap-2 sm:flex-row">
                             <Button
                                 size="lg"
-                                className="h-10 flex-1 text-sm"
+                                className="h-auto min-h-10 py-2 text-sm whitespace-normal sm:flex-1"
                                 disabled={pay.isPending}
                                 onClick={() => attempt("success")}
                             >

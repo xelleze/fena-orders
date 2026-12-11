@@ -330,6 +330,7 @@ export type OrderRecord = {
     refundedAt: Date | null;
     refundableUntil: Date | null;
     refundWindowOpen: boolean;
+    readAt: Date;
 };
 
 const overdue = sql<boolean>`(${orders.status} = 'pending_payment' AND ${orders.expiresAt} <= now())`;
@@ -365,6 +366,7 @@ export async function findOrder(db: Executor, orderId: string) {
                 refundedAt: orders.refundedAt,
                 refundableUntil: refundableUntil.mapWith(orders.paidAt),
                 refundWindowOpen: sql<boolean>`coalesce(${refundableUntil} >= now(), false)`,
+                readAt: sql`now()`.mapWith(orders.createdAt),
             })
             .from(orders)
             .innerJoin(customers, eq(customers.id, orders.customerId))

@@ -43,13 +43,13 @@ export function LineItems({ lines, currency }: { lines: BreakdownLine[]; currenc
             {lines.map((line) => (
                 <li key={line.productId} className="flex flex-col gap-1 py-3 first:pt-0">
                     <div className="flex items-baseline justify-between gap-4">
-                        <p className="font-medium text-zinc-900">
+                        <p className="min-w-0 font-medium text-zinc-900">
                             {line.name}
                             <span className="ml-1.5 font-normal text-zinc-500">
                                 × {line.quantity}
                             </span>
                         </p>
-                        <p className="text-zinc-900 tabular-nums">
+                        <p className="shrink-0 whitespace-nowrap text-zinc-900 tabular-nums">
                             {line.discounts.length > 0 && (
                                 <s className="mr-2 text-zinc-400">
                                     {formatMoney(line.subtotalMinor, currency)}

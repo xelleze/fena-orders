@@ -118,10 +118,10 @@ pass "migrations can be repeated without changes"
 [ "$(sql "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")" = 14 ] ||
     fail "the business schema was not created"
 seed() { compose run --rm --no-deps migrate node dist/seed.mjs 2>/dev/null | grep '"msg":"seed applied"'; }
-grep -q '"customers":{"inserted":4,"existing":0}' <<<"$(seed)" || fail "the first seed did not insert the synthetic customers"
+grep -q '"customers":{"inserted":6,"existing":0}' <<<"$(seed)" || fail "the first seed did not insert the synthetic customers"
 sql "UPDATE products SET in_stock = in_stock - 1 WHERE id = 'syn-prd-001'" >/dev/null
 stock_before="$(sql "SELECT in_stock FROM products WHERE id = 'syn-prd-001'")"
-grep -q '"customers":{"inserted":0,"existing":4}' <<<"$(seed)" || fail "a repeated seed inserted customers again"
+grep -q '"customers":{"inserted":0,"existing":6}' <<<"$(seed)" || fail "a repeated seed inserted customers again"
 [ "$(sql "SELECT in_stock FROM products WHERE id = 'syn-prd-001'")" = "$stock_before" ] || fail "a repeated seed reset inventory"
 pass "the worker image seeds synthetic data once and leaves mutable data alone"
 

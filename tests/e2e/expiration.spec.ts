@@ -27,3 +27,14 @@ test("counts down to the payment deadline, then shows the order as expired", asy
     await expect(page).toHaveURL(/\/cart$/u);
     await expect(page.getByText("Noise-Cancelling Headphones")).toBeVisible();
 });
+
+test("counts down on the server's clock when the browser's clock is wrong", async ({ page, request }) => {
+    const { irish } = customersFor(test.info().project.name as Project);
+    const order = await placeOrder(request, irish.email, [{ productId: "syn-prd-004", quantity: 1 }]);
+    await page.clock.install({ time: Date.now() + 6 * 60_000 });
+
+    await page.goto(`/orders/${order.id}`);
+
+    await expect(page.getByTestId("payment-countdown")).toHaveText(/^(9|10):\d\d$/u);
+    await expect(page.getByRole("heading", { name: "Complete your payment" })).toBeVisible();
+});

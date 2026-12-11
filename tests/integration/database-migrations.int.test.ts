@@ -3,7 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDatabase } from "@orders/db";
-import { applicationQueues, createQueueClient, diagnosticPingQueue, provisionQueues, toJobData } from "@orders/queue";
+import {
+    applicationQueues,
+    createQueueClient,
+    diagnosticPingQueue,
+    notificationDeliveryQueue,
+    orderExpirationQueue,
+    provisionQueues,
+    type QueueDefinition,
+    refundProcessingQueue,
+    toJobData,
+} from "@orders/queue";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import { afterEach, describe, expect, it } from "vitest";
@@ -64,7 +74,7 @@ function inspect(connectionString: string) {
             indexes: await rows(
                 "SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY 1, 2",
             ),
-            queues: await rows<{ name: string }>(
+            queues: await rows<{ name: string; deletion_seconds: number }>(
                 `SELECT name, policy, retry_limit, retry_delay, retry_backoff, retry_delay_max, expire_seconds,
                         retention_seconds, deletion_seconds, dead_letter, created_on
                  FROM pgboss.queue ORDER BY name`,
@@ -177,4 +187,58 @@ describe("database migrations", () => {
         expect(after.constraints).toEqual(expected.constraints);
         expect(after.indexes).toEqual(expected.indexes);
     });
+
+    it("updates the options of queues provisioned by an earlier release and keeps their jobs", async () => {
+        const connectionString = await scratch("queue-upgrade");
+        const first = await runMigration(connectionString);
+        expect(first.code, first.stderr).toBe(0);
+
+        const previousRetention = 7 * 24 * 60 * 60;
+        const previousQueues: QueueDefinition[] = [];
+        for (const queue of applicationQueues) {
+            const { deleteAfterSeconds } = queue.options;
+            previousQueues.push(
+                deleteAfterSeconds === BUSINESS_RETENTION_SECONDS
+                    ? { ...queue, options: { ...queue.options, deleteAfterSeconds: previousRetention } }
+                    : queue,
+            );
+        }
+        await provisionQueues({ connectionString, queues: previousQueues });
+        const producer = createQueueClient({
+            connectionString,
+            applicationName: "orders-test-producer",
+            maxConnections: 1,
+            role: "producer",
+        });
+        await producer.start();
+        try {
+            await producer.send(
+                orderExpirationQueue.name,
+                toJobData(orderExpirationQueue, { orderId: "0193a1b2-0000-7000-8000-000000000001" }),
+                { startAfter: 600 },
+            );
+        } finally {
+            await producer.stop({ graceful: false });
+        }
+        const before = await inspect(connectionString);
+        expect(retentionOf(before.queues, orderExpirationQueue.name)).toBe(previousRetention);
+
+        const upgrade = await runMigration(connectionString);
+        expect(upgrade.code, upgrade.stderr).toBe(0);
+        const after = await inspect(connectionString);
+
+        for (const name of BUSINESS_QUEUES) {
+            expect(retentionOf(after.queues, name)).toBe(BUSINESS_RETENTION_SECONDS);
+        }
+        expect(after.jobs).toEqual(before.jobs);
+        expect(after.tables).toEqual(BUSINESS_TABLES);
+        expect(after.journal).toEqual(before.journal);
+    });
 });
+
+const BUSINESS_RETENTION_SECONDS = 30 * 24 * 60 * 60;
+const BUSINESS_QUEUES = [orderExpirationQueue.name, notificationDeliveryQueue.name, refundProcessingQueue.name];
+
+function retentionOf(queues: { name: string; deletion_seconds: number }[], name: string) {
+    return queues.find((queue) => queue.name === name)?.deletion_seconds;
+}

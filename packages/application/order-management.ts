@@ -60,6 +60,8 @@ export type OrderDetails = Omit<OrderView, "customer"> & {
     };
     notifications: NotificationView[];
     availableActions: OrderAction[];
+    /** The database time the status and actions were decided at; clients use it to correct their clock. */
+    serverTime: string;
 };
 
 const PAYMENT_STATUS: Record<OrderStatus, PaymentStatus> = {
@@ -143,6 +145,7 @@ export async function getOrderDetails(
             availableActions: notification.status === "failed" ? ["retry"] : [],
         })),
         availableActions,
+        serverTime: order.readAt.toISOString(),
     });
 }
 

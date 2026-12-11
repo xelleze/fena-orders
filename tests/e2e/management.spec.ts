@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { payOrder, placeOrder } from "./support/backend";
+import { payOrder, placeOrder, recordFailedRefund } from "./support/backend";
 import { customersFor, type Project } from "./support/customers";
 
 const reference = (id: string) => id.replaceAll("-", "").slice(-8).toUpperCase();
@@ -60,4 +60,30 @@ test("resends a confirmation email that failed to deliver", async ({ page, reque
     await expect(email).toContainText("cycle 2");
     await expect(email).toContainText("Failed", { timeout: 20_000 });
     await expect(page.getByTestId("order-status")).toContainText("Confirmed");
+});
+
+test("recovers a failed refund by retrying the original request", async ({ page, request }) => {
+    const { irish } = customersFor(test.info().project.name as Project);
+    const order = await placeOrder(request, irish.email, [{ productId: "syn-prd-007", quantity: 1 }]);
+    await payOrder(request, order.id);
+    await recordFailedRefund(order.id);
+
+    await page.goto(`/manage/orders/${order.id}`);
+    const status = page.getByTestId("order-status");
+    await expect(status).toContainText("Confirmed");
+    await expect(status).toContainText("Paid");
+    await expect(status).toContainText("Refund failed");
+    await expect(page.getByRole("button", { name: /^Refund €/u })).toHaveCount(0);
+    await expect(page.getByText("The refund failed. Retry it from the refund section.")).toBeVisible();
+
+    const refund = page.getByRole("region", { name: "Refund" });
+    await expect(refund).toContainText("last error: provider_unavailable");
+    await refund.getByRole("button", { name: "Retry refund" }).click();
+
+    await expect(status).toContainText("Refunded", { timeout: 20_000 });
+    await expect(refund).toContainText("cycle 2");
+    await expect(refund.getByRole("button", { name: "Retry refund" })).toHaveCount(0);
+    await expect(page.getByTestId("notification-refund_confirmation")).toContainText("Sent", {
+        timeout: 20_000,
+    });
 });

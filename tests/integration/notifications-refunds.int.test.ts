@@ -6,6 +6,7 @@ import {
     createQueueClient,
     notificationDeliveryQueue,
     notificationRecoveryQueue,
+    orderExpirationQueue,
     type QueueClient,
     refundProcessingQueue,
     refundRecoveryQueue,
@@ -233,9 +234,13 @@ describe("notifications, refunds and order management", () => {
             ]);
             const retention = await fixtures.database.pool.query<{ name: string; deletion_seconds: number }>(
                 "SELECT name, deletion_seconds FROM pgboss.queue WHERE name = ANY($1) ORDER BY name",
-                [[notificationDeliveryQueue.name, refundProcessingQueue.name]],
+                [[notificationDeliveryQueue.name, orderExpirationQueue.name, refundProcessingQueue.name]],
             );
-            expect(retention.rows.map((row) => row.deletion_seconds)).toEqual([7 * 24 * 60 * 60, 7 * 24 * 60 * 60]);
+            expect(retention.rows.map((row) => row.deletion_seconds)).toEqual([
+                30 * 24 * 60 * 60,
+                30 * 24 * 60 * 60,
+                30 * 24 * 60 * 60,
+            ]);
         });
 
         it("does not retry a permanent failure, and a manual retry starts a new cycle for the same notification", async () => {

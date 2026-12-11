@@ -25,7 +25,7 @@ process (`apps/worker`). No Redis or other broker.
 ## Consequences
 
 - Queue load shares the database with the application. Each process's connections are bounded
-  (see "Connections" in the README) and pg-boss can be moved to its own database later.
+  (see "Scaling" in architecture.md) and pg-boss can be moved to its own database later.
 - Polling adds latency of up to `pollingIntervalSeconds` (2s by default). LISTEN/NOTIFY is off,
   so pg-boss holds no session-pinned connection and stays compatible with transaction pooling.
 
@@ -55,8 +55,10 @@ Added after Prompt 001.1.
   `reason` plus issue paths and codes. Validation messages are not stored, because they can quote
   personal data. The worker logs the same fields and marks the processing span as an error.
 - **Retention:** failed jobs stay inspectable until the queue's `deleteAfterSeconds` has passed.
-  Inspect them with `findJobs(queue, { id })` or the `pgboss.job` table. The pg-boss default is
-  7 days; `diagnostic.ping` keeps them for 1 hour.
+  Inspect them with `findJobs(queue, { id })` or the `pgboss.job` table. The business queues
+  (`order.expire`, `notification.deliver`, `refund.process`) keep them for 30 days, the sweeps for
+  a day and `diagnostic.ping` for an hour. pg-boss applies the same setting to completed jobs.
+  Each job keeps the retention its queue had when it was sent, so a change applies to new jobs.
 
 ### Consequences
 

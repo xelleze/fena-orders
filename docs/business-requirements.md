@@ -1,16 +1,15 @@
 # Fena Orders — Business requirements baseline
 
-Status: Approved business direction, with explicitly open policies.  
-Basis: Fena Full-Stack Engineering Assessment, sections 3, 5, 6, 7 and 8; lead engineer decisions in rounds 1 and 2.  
-Intended repository location: `docs/business-requirements.md`.
+Status: Final for the assessment submission (Prompt 009). The few policies still open are listed in section 11.  
+Basis: Fena Full-Stack Engineering Assessment, sections 3, 5, 6, 7 and 8; lead engineer decisions in rounds 1 to 8 and Prompts 003 to 009.
 
-This is the planning baseline for implementation agents. It records business rules, not a final schema or API specification. The latest approved decisions supersede earlier proposals. Do not silently decide open policies, expand scope, or implement an entire roadmap in one prompt.
+This document records the business rules and the assumptions made where the brief was silent. Sections 1 to 10 are the original baseline; sections 12 to 18 record the decisions that closed its open details, and a later decision supersedes an earlier one. It is not a schema or API specification: those are in the ADRs and `docs/api.md`.
 
 ## 1. Assessment scope and engineering foundation
 
 The required Orders module supports product browsing, order creation for existing customers, eligible coupons, UK and Ireland VAT, payment simulation, automatic expiration after ten minutes, asynchronous confirmation emails, full simulated refunds and order management. Customer registration, authentication, authorization, customer management and product management are excluded. Local execution is required; real integrations and deployment are not required. The additional FX, shipping, global stackable coupons, asynchronous refunds, and refund emails below are lead-approved extensions, not assessment requirements.
 
-The repository is an existing foundation, not a greenfield project. Latest reported baseline: Node.js 22.12+ for backend and workers; Bun for tooling only; Bun workspaces/Turborepo; Elysia and its Node adapter; Eden Treaty; React/Vite, TanStack Router/Query/Form, Tailwind and shadcn-style Base UI components; ArkType; PostgreSQL 18, Drizzle and node-postgres; pg-boss; existing AppError/Result conventions; UUIDv7 for new relational entities, supplied IDs preserved; Pino/OTel; Vitest on Node and real PostgreSQL integration tests; Playwright; Docker Compose; GitHub Actions; Oxlint/Oxfmt/Knip/Sherif; ADRs/Mermaid. No separate contracts package initially. OpenAPI is optional documentation, not the contract source of truth. No Redis. Prompt 001 is authorized but completion and transactional enqueue evidence have not been independently verified by the planner.
+The repository is an existing foundation, not a greenfield project. Latest reported baseline: Node.js 22.12+ for backend and workers; Bun for tooling only; Bun workspaces/Turborepo; Elysia and its Node adapter; Eden Treaty; React/Vite, TanStack Router/Query/Form, Tailwind and shadcn-style Base UI components; ArkType; PostgreSQL 18, Drizzle and node-postgres; pg-boss; existing AppError/Result conventions; UUIDv7 for new relational entities, supplied IDs preserved; Pino/OTel; Vitest on Node and real PostgreSQL integration tests; Playwright; Docker Compose; GitHub Actions; Oxlint/Oxfmt/Knip/Sherif; ADRs/Mermaid. No separate contracts package initially. OpenAPI is optional documentation, not the contract source of truth. No Redis. Transactional enqueueing is verified against real PostgreSQL and pg-boss (`tests/integration/transactional-enqueue.int.test.ts`).
 
 ## 2. Inventory (approved round 2.1)
 
@@ -130,7 +129,7 @@ Implementation prompts should select relevant tests and run existing quality che
 
 ## 11. Explicitly open policies / approval gates
 
-These details have not been approved; implementation agents must not invent them silently. They need resolution before the corresponding schema/API/feature prompt, not necessarily before unrelated work.
+Most of the original open policies were resolved in later rounds. What remains open is listed here and in `docs/production-readiness.md`.
 
 | Area | Open decision |
 |---|---|
@@ -139,9 +138,9 @@ These details have not been approved; implementation agents must not invent them
 | Refunds | Resolved in Prompt 007 (section 17). |
 | Expiration | Resolved in Prompt 006 (section 16). |
 | Idempotency | Resolved for order creation and payment in Prompt 006 (section 16); refund requests follow the same mechanism. |
-| Validation | Request size limits beyond the checkout limits of section 14; actual Fena seed records (none supplied, see section 12). |
-| API/UX | Order-list pagination, filters and search resolved in Prompt 007 (section 17); the management UI is open. Rate limiting of customer identification. Per-item details in checkout and payment errors. Order reads are not access-controlled (section 16). |
-| Infrastructure | Job recovery for expiration, notifications and refunds is resolved (sections 16 and 17); production readiness is open. |
+| Validation | Open: request size limits beyond the checkout limits of section 14. No actual Fena seed records were supplied (section 12). |
+| API/UX | Management UI resolved in Prompt 008 (section 18). Open: rate limiting of customer identification, per-item details in checkout and payment errors. Order reads are not access-controlled (section 16). |
+| Infrastructure | Job recovery and retention resolved (sections 16 to 18). Production readiness is documented, not implemented (`docs/production-readiness.md`). |
 
 ## 12. Persistence decisions (approved, Prompt 003)
 
@@ -221,11 +220,22 @@ Design and rationale: `docs/adr/0010-notifications-refunds-and-management.md`. A
 - NTF-03: The simulated provider deduplicates durably by notification id (`email_deliveries`). Recipient tags (`+email-bounce`, `+email-down`, `+email-flaky`, `+email-timeout`) select deterministic test outcomes.
 - NTF-04: `POST /orders/:id/notifications/:notificationId/retry` restarts a failed notification with the same identity, a new execution generation and fresh attempts. Any other status is 409 `NOTIFICATION_NOT_RETRYABLE`.
 - NTF-05: Recovery sweeps (`notification.recover`, `refund.recover`, every minute, 100 rows) resend the job of any pending row or lapsed lease that has no live job. They keep the attempt count and execution generation, so the retry budget is preserved. Delivery and refund queues allow one live job per row and generation.
-- NTF-06: Terminal failures (permanent, five attempts used, or a lapsed final attempt) mark the row `failed` and end the job as failed without retry. Failed notifications and refund requests are kept; their jobs are kept for 7 days (ADR 0002).
+- NTF-06: Terminal failures (permanent, five attempts used, or a lapsed final attempt) mark the row `failed` and end the job as failed without retry. Failed notifications and refund requests are kept; their jobs are kept for 30 days (OPS-01).
 - RFD-01: `POST /orders/:id/refunds` (with `Idempotency-Key`) accepts a full refund of a confirmed order, decided against the database clock, and returns 202. It persists the request and its `refund.process` job together. The window is inclusive: a request at exactly 30 elapsed days (30 × 24 hours) after payment is accepted. Errors: 409 `ORDER_NOT_REFUNDABLE`, `REFUND_WINDOW_CLOSED`, `REFUND_IN_PROGRESS`, and `REFUND_RECOVERY_REQUIRED` once a request has failed.
 - RFD-02: Processing uses the NTF-02 lease and attempt rules, with five attempts, 30 s exponential backoff and a 10 s timeout. Success records the refund for the original amount and currency, marks the order refunded and creates the refund confirmation, atomically. Failure leaves the order confirmed and paid.
 - RFD-03: `POST /orders/:id/refunds/:refundRequestId/retry` recovers a failed request manually. It reuses the original request and its provider idempotency key, with a new execution generation and a fresh attempt budget, and works after the window has closed. No other independent refund operation is created. Any status other than `failed` is 409 `REFUND_NOT_RETRYABLE`.
 - MGT-01: `GET /orders` lists orders newest first (UUIDv7 cursor, 20 by default, 100 at most), filtered by `status` (overdue pending orders count as expired) and `search` (exact order id, or part of the customer email or name).
 - MGT-02: `GET /orders/:id` returns the snapshot with payment status, payment attempts, refund requests and refund, notifications, live customer statistics and backend-calculated `availableActions` (`pay`, `refund`; `retry` per failed notification or refund request).
 
-The optional extensions increase scope and testing requirements. Prioritize assessment-required flows; changes to approved scope require lead approval. No real credentials or real customer data are needed for the local demonstration. This document does not authorize implementation beyond a separately approved numbered prompt.
+## 18. Web app and final corrections (Prompts 008 and 009)
+
+Design and rationale: `docs/adr/0011-web-app.md`.
+
+- WEB-01: One React app with a storefront (catalogue, cart, checkout, payment page) and a separate order management area. Management is unauthenticated, for the local demonstration only (CUS-05).
+- WEB-02: Prices, totals, statuses, deadlines and available actions are displayed as the API returns them. Nothing financial is calculated or updated optimistically in the browser.
+- WEB-03: The browser creates one idempotency key per intended order, payment or refund, keeps it across transport failures and 5xx responses, and replaces it after any definitive answer.
+- WEB-04: The payment countdown uses the server's clock. `GET /orders/:id` returns `serverTime` (database time); the browser corrects its own clock by the measured offset. The backend still decides expiry.
+- OPS-01: Completed and failed jobs of the business queues (`order.expire`, `notification.deliver`, `refund.process`) are kept for 30 days; sweep jobs for one day. Provisioning updates existing queues in place; jobs already queued keep the retention they were sent with.
+- SEED-01: Two synthetic customers carry email simulation tags (`+email-bounce`, `+email-flaky`), so email failure, retries and manual resend can be demonstrated from the UI.
+
+No real credentials or real customer data are needed for the local demonstration. Changes to approved scope require lead approval.

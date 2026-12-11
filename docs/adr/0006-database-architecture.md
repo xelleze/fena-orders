@@ -1,6 +1,6 @@
 # ADR 0006: Database architecture
 
-- Status: accepted (Prompt 003); items marked _proposed_ await lead approval
+- Status: accepted (Prompt 003; the coupon mapping was approved afterwards, DB-10)
 - Date: 2026-12-11
 
 ## Context
@@ -306,7 +306,7 @@ Left to transactional application logic (later prompts):
   - conflicting definitions of one normalized coupon code.
 
   It reports every problem and writes nothing.
-- **Coupon mapping (_proposed_):** customer-attached coupons become global coupons keyed by
+- **Coupon mapping (approved, DB-10):** customer-attached coupons become global coupons keyed by
   uppercase normalized code. Identical definitions from several customers merge into one coupon.
   Differing definitions are a conflict, never resolved silently. The source's coupon-to-customer
   association is not stored, because the approved model has no per-customer entitlement.
@@ -324,7 +324,7 @@ Left to transactional application logic (later prompts):
 
 A row is either a claim (nothing completed) or a completed, replayable outcome with a status from
 100 to 599. Rows are kept indefinitely in the local environment. Hashing, claiming and replay are
-for later prompts.
+described in ADR 0009.
 
 ### Migrations
 

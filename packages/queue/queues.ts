@@ -23,13 +23,19 @@ export const diagnosticPingQueue = defineQueue({
     options: { retryLimit: 3, retryBackoff: true, retryDelay: 1, deleteAfterSeconds: 3_600 },
 });
 
-const WEEK_SECONDS = 7 * 24 * 60 * 60;
+/** pg-boss has one retention setting for completed and failed jobs, so both are kept for 30 days. */
+const BUSINESS_JOB_RETENTION_SECONDS = 30 * 24 * 60 * 60;
 
 export const orderExpirationQueue = defineQueue({
     name: "order.expire",
     version: 1,
     payload: type({ orderId: "string.uuid" }),
-    options: { retryLimit: 5, retryBackoff: true, retryDelay: 5, deleteAfterSeconds: WEEK_SECONDS },
+    options: {
+        retryLimit: 5,
+        retryBackoff: true,
+        retryDelay: 5,
+        deleteAfterSeconds: BUSINESS_JOB_RETENTION_SECONDS,
+    },
 });
 
 export const overdueOrdersSweepQueue = defineQueue({
@@ -54,7 +60,7 @@ const PROVIDER_JOB_OPTIONS = {
     retryBackoff: true,
     retryDelayMax: 900,
     expireInSeconds: 120,
-    deleteAfterSeconds: WEEK_SECONDS,
+    deleteAfterSeconds: BUSINESS_JOB_RETENTION_SECONDS,
 };
 
 export const notificationDeliveryQueue = defineQueue({

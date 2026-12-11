@@ -16,7 +16,7 @@ development machine cannot do.
 
 PostgreSQL 18 is the only infrastructure service. Jobs live in it through pg-boss (ADR 0002). There
 is no Redis, broker, reverse proxy service or monitoring stack. Trace export is optional and opt-in
-with `TRACE_EXPORTER=axiom`, independent of `NODE_ENV` (README, Observability).
+with `TRACE_EXPORTER=axiom`, independent of `NODE_ENV` (architecture.md, Operations).
 
 ### Two ways to run locally
 
@@ -83,7 +83,7 @@ One multi-stage `Dockerfile`:
 ### Connection ownership and scaling
 
 - **Per-process pools:** each process owns explicitly bounded pools named by `application_name`
-  (README, Connections). Pool sizes are configurable per service in Compose.
+  (architecture.md, Scaling). Pool sizes are configurable per service in Compose.
 - **Scaling:**
   - Scaling multiplies them: peak ≈ `API × 12 + worker × 9`, against `max_connections` (100).
   - LISTEN/NOTIFY is off, so a transaction-mode PgBouncer can be added in front of PostgreSQL
