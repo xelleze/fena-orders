@@ -3,6 +3,9 @@
     "workspaces": {
         "apps/web": {
             "entry": ["src/api/contract.check.ts"]
+        },
+        "tests": {
+            "ignoreDependencies": ["tsx"]
         }
     }
 }
