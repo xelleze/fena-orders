@@ -28,6 +28,10 @@
             "types": "./migrate.ts",
             "import": "./migrate.ts"
         },
+        "./queries/orders": {
+            "types": "./queries/orders.ts",
+            "import": "./queries/orders.ts"
+        },
         "./queries/products": {
             "types": "./queries/products.ts",
             "import": "./queries/products.ts"

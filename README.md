@@ -22,9 +22,12 @@ The **pricing engine is implemented**: exact price resolution in GBP and EUR, FX
 simulated or live rate, coupons, shipping and VAT, exposed as a read-only checkout preview and as
 catalogue display prices ([ADR 0008](docs/adr/0008-pricing-and-fx.md)).
 
-The **ordering behaviour is not**: order creation, payments, expiration, refunds and emails are
-specified in [docs/business-requirements.md](docs/business-requirements.md) and come in later steps.
-The only queue is `diagnostic.ping`.
+The **order lifecycle is implemented**: order creation from a confirmed checkout, simulated
+payment with stock deduction, coupon redemption and customer statistics, and expiration after ten
+minutes ([ADR 0009](docs/adr/0009-orders-and-payments.md)).
+
+**Not yet implemented:** refunds, email delivery and the order management UI. They are specified
+in [docs/business-requirements.md](docs/business-requirements.md).
 
 ## Requirements
 
@@ -104,6 +107,7 @@ hybrid mode the values come from each app's `.env`. Compose sets them itself.
 | `DATABASE_URL`                | API, worker, migrations | –                                | Required                                                                               |
 | `DATABASE_POOL_MAX`           | API, worker             | API 10, worker 5                 | 1–100                                                                                  |
 | `QUEUE_POOL_MAX`              | Worker                  | 4                                | 1–100                                                                                  |
+| `EXPIRATION_SWEEP_BATCH_SIZE` | Worker                  | 100                              | 1–10000. Orders expired per statement by the overdue sweep                             |
 | `CLIENT_URL`                  | API                     | –                                | Required. The web origin, used for CORS and the cross-origin write check               |
 | `PORT`                        | API                     | 3000                             |                                                                                        |
 | `LOG_LEVEL`                   | API, worker             | `info`                           | `fatal` … `trace`, `silent`                                                            |
@@ -166,13 +170,16 @@ migration has been applied anywhere, change the schema with a new migration, nev
 The API serves routes at its root. The web app reaches them as `/api/...` on its own origin, and
 Vite or nginx strip the prefix.
 
-| Method and path            | Response                                                                                                                                                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`              | `{ "status": "ok" }`, or 503 when the database is unreachable                                                                                                      |
-| `GET /products`            | `{ items, nextCursor }`. Query: `category` (`furniture`, `electronics`, `uncategorized`), `limit` (1–100, default 20), `cursor`, `currency` (`GBP` default, `EUR`) |
-| `GET /products/:id`        | One product, in the same shape as the listing items. Query: `currency`                                                                                             |
-| `POST /customers/identify` | `{ name, deliveryCountry, orderCurrency }` for body `{ "email": "…" }`                                                                                             |
-| `POST /checkout/preview`   | The full price breakdown and a fingerprint for body `{ "email", "items": [{ "productId", "quantity" }], "couponCodes"? }`                                          |
+| Method and path             | Response                                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /health`               | `{ "status": "ok" }`, or 503 when the database is unreachable                                                                                                      |
+| `GET /products`             | `{ items, nextCursor }`. Query: `category` (`furniture`, `electronics`, `uncategorized`), `limit` (1–100, default 20), `cursor`, `currency` (`GBP` default, `EUR`) |
+| `GET /products/:id`         | One product, in the same shape as the listing items. Query: `currency`                                                                                             |
+| `POST /customers/identify`  | `{ name, deliveryCountry, orderCurrency }` for body `{ "email": "…" }`                                                                                             |
+| `POST /checkout/preview`    | The full price breakdown and a fingerprint for body `{ "email", "items": [{ "productId", "quantity" }], "couponCodes"? }`                                          |
+| `POST /orders`              | 201 and the order, for the preview body plus `"fingerprint"`. Requires `Idempotency-Key`                                                                           |
+| `GET /orders/:id`           | The order, its lines, totals and payment attempts                                                                                                                  |
+| `POST /orders/:id/payments` | 201 with `{ paymentAttempt, order }`. Body `{ "simulate"?: "success" \| "decline" }`. Requires `Idempotency-Key`                                                   |
 
 ```sh
 curl "localhost:3000/products?category=furniture&limit=2"
@@ -182,6 +189,10 @@ curl "localhost:3000/products?currency=EUR&limit=3"
 curl -H 'content-type: application/json' \
   -d '{"email":"liam.obrien@example.ie","items":[{"productId":"syn-prd-003","quantity":2}],"couponCodes":["welcome10"]}' \
   localhost:3000/checkout/preview
+curl -H 'content-type: application/json' -H 'idempotency-key: order-1' \
+  -d '{"email":"liam.obrien@example.ie","items":[{"productId":"syn-prd-003","quantity":2}],"couponCodes":["welcome10"],"fingerprint":"<from the preview>"}' \
+  localhost:3000/orders
+curl -H 'content-type: application/json' -H 'idempotency-key: pay-1' -d '{}' localhost:3000/orders/<order id>/payments
 ```
 
 - **Products:** prices are VAT-exclusive integer minor units, and `null` when not configured.
@@ -194,6 +205,14 @@ curl -H 'content-type: application/json' \
   country and currency, product prices, coupons, shipping and VAT. It writes nothing except the FX
   cache. The calculation order, rounding and fingerprint are in
   [ADR 0008](docs/adr/0008-pricing-and-fx.md).
+- **Orders:**
+    - An order is created only if the fingerprint still matches; otherwise the result is 409
+      `CHECKOUT_CHANGED`.
+    - Payment is accepted until 10 minutes after creation.
+    - A declined simulated payment is recorded (`paymentAttempt.status: "failed"`) and can be
+      retried.
+    - The worker expires unpaid orders and counts them as abandoned.
+    - Repeating a request with the same `Idempotency-Key` replays the first response.
 - **Coupons:** codes are 1–64 ASCII letters, digits, hyphens or underscores, matched
   case-insensitively. Anything else is a 422 `VALIDATION`. A coupon that would discount nothing
   is ignored with the reason `no_monetary_benefit` and is not applied.
@@ -210,6 +229,8 @@ curl -H 'content-type: application/json' \
     - 422 `VALIDATION`;
     - 422 `PRODUCT_NOT_FOUND`, `INSUFFICIENT_STOCK`, `PRICE_UNAVAILABLE`,
       `COUPON_COMBINATION_REJECTED`, `ORDER_LIMIT_EXCEEDED` (checkout preview);
+    - 409 `CHECKOUT_CHANGED`, `ORDER_NOT_PAYABLE`, `ORDER_EXPIRED`, `COUPON_ALREADY_REDEEMED`;
+    - 409 `IDEMPOTENCY_KEY_REUSED`;
     - 500 `INTERNAL`;
     - 503 `SERVICE_UNAVAILABLE`;
     - 503 `FX_UNAVAILABLE` (a conversion is needed and no acceptable rate exists).

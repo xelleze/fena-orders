@@ -1,5 +1,6 @@
 import { createDatabase, type Database } from "@orders/db";
 import { migrateDatabase } from "@orders/db/migrations";
+import { applicationQueues, provisionQueues } from "@orders/queue";
 import {
     API_DIRECTORY,
     freePort,
@@ -65,6 +66,10 @@ export async function createMigratedDatabase(label: string): Promise<{
         applicationName: "orders-test-fixtures",
     });
     await migrateDatabase(database.db);
+    await provisionQueues({
+        connectionString: scratch.connectionString,
+        queues: applicationQueues,
+    });
     return {
         connectionString: scratch.connectionString,
         database,

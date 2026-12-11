@@ -25,6 +25,7 @@
         "@orders/domain": "workspace:*",
         "@orders/errors": "workspace:*",
         "@orders/providers": "workspace:*",
+        "@orders/queue": "workspace:*",
         "@orders/telemetry": "workspace:*",
         "arktype": "^3.0.6",
         "drizzle-orm": "1.0.0-rc.5-ab785fc",

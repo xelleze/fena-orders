@@ -217,11 +217,26 @@ function toPreview(
     });
 }
 
+export type PricedCheckout = {
+    customer: { id: string; name: string; email: string };
+    breakdown: CheckoutBreakdown;
+    preview: CheckoutPreview;
+};
+
 /** Read-only: it never reserves stock, consumes coupons or creates orders. Only the FX cache may be written. */
 export async function previewCheckout(
-    { db, exchangeRates, logger }: CheckoutDependencies,
+    deps: CheckoutDependencies,
     input: CheckoutPreviewInput,
 ): Promise<ResultValue<CheckoutPreview, CheckoutPreviewError>> {
+    const priced = await priceCheckout(deps, input);
+    return priced.ok ? Result.ok(priced.value.preview) : priced;
+}
+
+/** The single checkout calculation, shared by the preview and order creation. */
+export async function priceCheckout(
+    { db, exchangeRates, logger }: CheckoutDependencies,
+    input: CheckoutPreviewInput,
+): Promise<ResultValue<PricedCheckout, CheckoutPreviewError>> {
     const items = consolidateItems(input.items);
     if (!items.ok) return Result.err(new InvalidInputError(ITEMS_MESSAGES[items.issue]));
     const couponCodes = normalizeCouponCodes(input.couponCodes ?? []);
@@ -295,9 +310,15 @@ export async function previewCheckout(
         }
     }
 
-    return toPreview(
+    const preview = toPreview(
         { name: customer.value.name, deliveryCountry, orderCurrency: currency },
         customerId,
         calculation.breakdown,
     );
+    if (!preview.ok) return preview;
+    return Result.ok({
+        customer: { id: customerId, name: customer.value.name, email: customer.value.email },
+        breakdown: calculation.breakdown,
+        preview: preview.value,
+    });
 }

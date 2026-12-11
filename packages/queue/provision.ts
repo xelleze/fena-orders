@@ -1,4 +1,5 @@
 import { createQueueClient } from "./client";
+import { toJobData } from "./job-data";
 import type { QueueDefinition } from "./queues";
 
 /**
@@ -23,6 +24,9 @@ export async function provisionQueues(options: {
                 const existing = await boss.getQueue(queue.name);
                 if (existing) await boss.updateQueue(queue.name, queue.options);
                 else await boss.createQueue(queue.name, queue.options);
+                if (queue.schedule !== undefined) {
+                    await boss.schedule(queue.name, queue.schedule, toJobData(queue, {}));
+                }
             }),
         );
     } finally {

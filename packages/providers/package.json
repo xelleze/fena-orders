@@ -10,6 +10,10 @@
         "./simulated": {
             "types": "./simulated.ts",
             "import": "./simulated.ts"
+        },
+        "./simulated-payments": {
+            "types": "./simulated-payments.ts",
+            "import": "./simulated-payments.ts"
         }
     },
     "scripts": {

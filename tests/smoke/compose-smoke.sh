@@ -137,6 +137,21 @@ grep -q '"fingerprint":"v2:[0-9a-f]\{64\}"' <<<"$preview" || fail "checkout prev
 [ "$(sql "SELECT rate FROM exchange_rates WHERE provider = 'simulated'")" = "1.15" ] || fail "the simulated rate was not cached"
 pass "checkout preview and catalogue conversion work offline through the web origin"
 
+fingerprint="$(grep -o '"fingerprint":"v2:[0-9a-f]\{64\}"' <<<"$preview" | cut -d'"' -f4)"
+order="$(curl -fsS -H 'content-type: application/json' -H 'idempotency-key: smoke-order-1' \
+    -d "{\"email\":\"liam.obrien@example.ie\",\"items\":[{\"productId\":\"syn-prd-003\",\"quantity\":2}],\"couponCodes\":[\"welcome10\"],\"fingerprint\":\"$fingerprint\"}" \
+    "$WEB/api/orders")" || fail "order creation failed"
+order_id="$(grep -o '"id":"[0-9a-f-]\{36\}"' <<<"$order" | head -1 | cut -d'"' -f4)"
+[ -n "$order_id" ] || fail "order creation returned no id"
+[ "$(sql "SELECT count(*) FROM pgboss.job WHERE name = 'order.expire' AND singleton_key = '$order_id'")" = 1 ] ||
+    fail "no expiration job was scheduled for the order"
+[ "$(sql "SELECT count(*) FROM pgboss.schedule WHERE name = 'order.expire-overdue'")" = 1 ] || fail "the expiration sweep is not scheduled"
+paid="$(curl -fsS -H 'content-type: application/json' -H 'idempotency-key: smoke-pay-1' -d '{}' "$WEB/api/orders/$order_id/payments")" ||
+    fail "payment failed"
+grep -q '"status":"confirmed"' <<<"$paid" || fail "the paid order is not confirmed"
+[ "$(sql "SELECT completed_orders_count FROM customers WHERE email = 'liam.obrien@example.ie'")" -gt 0 ] || fail "the completed count did not change"
+pass "orders are created, paid and scheduled for expiry through the web origin"
+
 [ "$(connections orders-worker)" -gt 0 ] || fail "the worker holds no connections"
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 compose kill -s SIGTERM worker >/dev/null 2>&1

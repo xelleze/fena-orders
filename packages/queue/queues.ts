@@ -6,6 +6,8 @@ export type QueueDefinition<Payload extends object = object> = {
     version: number;
     payload: type<Payload>;
     options: QueueOptions;
+    /** A cron expression; provisioning registers it so the worker sends one job per occurrence. */
+    schedule?: string;
 };
 
 export function defineQueue<Payload extends object>(definition: QueueDefinition<Payload>) {
@@ -21,4 +23,25 @@ export const diagnosticPingQueue = defineQueue({
     options: { retryLimit: 3, retryBackoff: true, retryDelay: 1, deleteAfterSeconds: 3_600 },
 });
 
-export const applicationQueues: readonly QueueDefinition[] = [diagnosticPingQueue];
+const WEEK_SECONDS = 7 * 24 * 60 * 60;
+
+export const orderExpirationQueue = defineQueue({
+    name: "order.expire",
+    version: 1,
+    payload: type({ orderId: "string.uuid" }),
+    options: { retryLimit: 5, retryBackoff: true, retryDelay: 5, deleteAfterSeconds: WEEK_SECONDS },
+});
+
+export const overdueOrdersSweepQueue = defineQueue({
+    name: "order.expire-overdue",
+    version: 1,
+    payload: type({}),
+    options: { retryLimit: 0, deleteAfterSeconds: 24 * 60 * 60 },
+    schedule: "* * * * *",
+});
+
+export const applicationQueues: readonly QueueDefinition[] = [
+    diagnosticPingQueue,
+    orderExpirationQueue,
+    overdueOrdersSweepQueue,
+];

@@ -11,6 +11,8 @@ export {
     applicationQueues,
     defineQueue,
     diagnosticPingQueue,
+    orderExpirationQueue,
+    overdueOrdersSweepQueue,
     type PayloadOf,
     type QueueDefinition,
 } from "./queues";

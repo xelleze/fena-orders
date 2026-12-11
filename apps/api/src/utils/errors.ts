@@ -33,6 +33,11 @@ const DEFAULT_HTTP_STATUS: Partial<Record<ErrorCodeValue, ErrorHttpStatus>> = {
     [ErrorCode.COUPON_COMBINATION_REJECTED]: 422,
     [ErrorCode.ORDER_LIMIT_EXCEEDED]: 422,
     [ErrorCode.FX_UNAVAILABLE]: 503,
+    [ErrorCode.CHECKOUT_CHANGED]: 409,
+    [ErrorCode.ORDER_NOT_PAYABLE]: 409,
+    [ErrorCode.ORDER_EXPIRED]: 409,
+    [ErrorCode.COUPON_ALREADY_REDEEMED]: 409,
+    [ErrorCode.IDEMPOTENCY_KEY_REUSED]: 409,
 };
 
 /** 503s whose own message is safe and more useful to clients than the generic one. */
@@ -80,6 +85,11 @@ function toErrorResponse(
     else if (httpStatus >= 500) logger.error({ err: error }, "request failed");
 
     return { httpStatus, body: publicBody(error, httpStatus) };
+}
+
+/** The status and public body for an error, for callers that store the response, e.g. idempotency. */
+export function describeError(error: unknown) {
+    return toErrorResponse(error);
 }
 
 /** Pass a status only where context changes it, e.g. bad request input (422) vs bad stored data (500). */

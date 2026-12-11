@@ -18,6 +18,15 @@ describe("parseWorkerEnv", () => {
         expect(parseWorkerEnv({ ...base, DATABASE_POOL_MAX: value }).ok).toBe(false);
     });
 
+    it("parses the expiration sweep batch size and rejects values outside 1–10000", () => {
+        expect(parseWorkerEnv({ ...base, EXPIRATION_SWEEP_BATCH_SIZE: "250" })).toMatchObject({
+            ok: true,
+            env: { EXPIRATION_SWEEP_BATCH_SIZE: 250 },
+        });
+        expect(parseWorkerEnv({ ...base, EXPIRATION_SWEEP_BATCH_SIZE: "0" }).ok).toBe(false);
+        expect(parseWorkerEnv({ ...base, EXPIRATION_SWEEP_BATCH_SIZE: "10001" }).ok).toBe(false);
+    });
+
     it("requires a database URL", () => {
         expect(parseWorkerEnv({ TZ: "UTC" }).ok).toBe(false);
     });

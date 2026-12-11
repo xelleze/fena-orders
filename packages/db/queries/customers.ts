@@ -11,6 +11,7 @@ export async function findCustomerContextByEmail(db: DB, trimmedEmail: string) {
             .select({
                 id: customers.id,
                 name: customers.name,
+                email: customers.email,
                 deliveryCountry: customers.deliveryCountry,
                 orderCurrency: customers.orderCurrency,
             })

@@ -15,6 +15,18 @@
             "types": "./customers.ts",
             "import": "./customers.ts"
         },
+        "./idempotency": {
+            "types": "./idempotency.ts",
+            "import": "./idempotency.ts"
+        },
+        "./orders": {
+            "types": "./orders.ts",
+            "import": "./orders.ts"
+        },
+        "./payments": {
+            "types": "./payments.ts",
+            "import": "./payments.ts"
+        },
         "./exchange-rates": {
             "types": "./exchange-rates.ts",
             "import": "./exchange-rates.ts"
@@ -34,7 +46,9 @@
     "dependencies": {
         "@orders/db": "workspace:*",
         "@orders/domain": "workspace:*",
-        "@orders/errors": "workspace:*"
+        "@orders/errors": "workspace:*",
+        "@orders/queue": "workspace:*",
+        "drizzle-orm": "1.0.0-rc.5-ab785fc"
     },
     "devDependencies": {
         "@orders/tsconfig": "workspace:*",

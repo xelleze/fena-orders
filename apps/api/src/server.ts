@@ -5,11 +5,13 @@ import { Elysia } from "elysia";
 import { checkoutRouter } from "./checkout/checkout.router";
 import { customersRouter } from "./customers/customers.router";
 import { healthRouter } from "./health/health.router";
+import { ordersRouter } from "./orders/orders.router";
 import { productsRouter } from "./products/products.router";
 import { database } from "./utils/database";
 import { env } from "./utils/env";
 import { handleThrownError } from "./utils/errors";
 import { logger } from "./utils/logger";
+import { startQueueInBackground, stopQueue } from "./utils/queue";
 import { flushTelemetry, setRequestAttributes, telemetryPlugin } from "./utils/otel";
 import { onShutdownRequest } from "./utils/shutdown";
 
@@ -50,9 +52,11 @@ const app = new Elysia({ adapter: node() })
     .use(productsRouter)
     .use(customersRouter)
     .use(checkoutRouter)
-    .listen(PORT, () =>
-        logger.info({ port: PORT, traceExporter: env.TRACE_EXPORTER ?? "none" }, "api started"),
-    );
+    .use(ordersRouter)
+    .listen(PORT, () => {
+        logger.info({ port: PORT, traceExporter: env.TRACE_EXPORTER ?? "none" }, "api started");
+        startQueueInBackground();
+    });
 
 onShutdownRequest(async (reason) => {
     logger.info({ reason }, "api stopping");
@@ -63,6 +67,7 @@ onShutdownRequest(async (reason) => {
 
     try {
         await app.stop();
+        await stopQueue();
         await database.close();
         logger.info("api stopped");
         await flushTelemetry();

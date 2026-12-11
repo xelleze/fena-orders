@@ -28,7 +28,10 @@ export async function findCustomerByEmail(
     { db }: CustomerDependencies,
     rawEmail: string,
 ): Promise<
-    ResultValue<CustomerContext & { id: string }, InvalidInputError | NotFoundError | DbError>
+    ResultValue<
+        CustomerContext & { id: string; email: string },
+        InvalidInputError | NotFoundError | DbError
+    >
 > {
     const email = rawEmail.trim();
     if (!isValidEmail(email)) {

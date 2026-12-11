@@ -135,12 +135,12 @@ These details have not been approved; implementation agents must not invent them
 | Area | Open decision |
 |---|---|
 | FX | Resolved in round 7 (section 14). |
-| Coupons | Approval of the implemented seed mapping (section 12). Precedence, rounding, limits and zero-price handling are resolved in round 7; zero-benefit coupons and the code alphabet in round 8 (section 15). |
+| Coupons | Resolved: precedence, rounding, limits and zero-price handling in round 7; zero-benefit coupons and the code alphabet in round 8 (section 15); the seed mapping is approved (DB-10). |
 | Refunds | Retry/backoff/timeout, stuck processing recovery and failed-request re-request/manual intervention policy. |
-| Expiration | Sweep cadence/batch size; effective expired status on reads while persisted transition is delayed; exact clock and transition implementation. |
-| Idempotency | Key namespace/scope, request hash algorithm, replay of business rejections and concurrency handling. |
+| Expiration | Resolved in Prompt 006 (section 16). |
+| Idempotency | Resolved for order creation and payment in Prompt 006 (section 16); refund requests follow the same mechanism. |
 | Validation | Request size limits beyond the checkout limits of section 14; actual Fena seed records (none supplied, see section 12). |
-| API/UX | Fingerprint comparison and reconfirmation at order creation (Prompt 006); contracts for endpoints after checkout preview; order-list pagination, status display and simulation controls. Rate limiting of customer identification. Per-item details in checkout errors. |
+| API/UX | Order-list pagination and the management UI. Rate limiting of customer identification. Per-item details in checkout and payment errors. Order reads are not access-controlled (section 16). |
 | Infrastructure | Job execution/recovery semantics and production readiness. |
 
 ## 12. Persistence decisions (approved, Prompt 003)
@@ -156,7 +156,7 @@ Design and rationale: `docs/adr/0006-database-architecture.md`.
 - DB-07: `exchange_rates` stores the latest canonical GBP→EUR rate per provider; simulated and live providers are distinct rows. Applied rates are snapshotted on order lines.
 - DB-08: Idempotency records are unique per operation and key, store the request hash and a replayable outcome, and are retained indefinitely locally.
 - DB-09: Supplied coupon definitions map into the global coupon model; conflicting definitions are reported and never resolved silently. Normalized email collisions and invalid records are reported. Re-seeding never resets inventory, customer statistics, orders or financial records.
-- DB-10: No actual Fena customer or product records exist in the repository. Development uses clearly labelled synthetic fixtures (`packages/db/seed/seed-data/synthetic`). The implemented coupon mapping (uppercase canonical code; identical definitions merge; per-customer association not stored) awaits lead approval.
+- DB-10: No actual Fena customer or product records exist in the repository. Development uses clearly labelled synthetic fixtures (`packages/db/seed/seed-data/synthetic`). The coupon mapping (uppercase canonical code; identical definitions merge; per-customer association not stored) is approved.
 
 Row-level constraints do not enforce cross-table arithmetic, lifecycle transitions or immutability; those remain transactional application invariants (ADR 0006).
 
@@ -191,12 +191,25 @@ Design and rationale: `docs/adr/0008-pricing-and-fx.md`. Section 4 and 5 rules s
 - CPC-01: Coupon codes are 1–64 characters from `A–Z a–z 0–9 _ -`. The trimmed input is validated before upper-casing, so Unicode case mappings (for example `ß`, `ﬀ`, `ı`, `ſ`) cannot turn an invalid code into a valid one. Codes are de-duplicated and sorted ordinally. Checkout, seed planning and the database lookup share one normalizer; the seed reports non-conforming codes instead of rewriting them. A `coupons_code_format_check` constraint (new migration) enforces the alphabet, so the generated `upper(code)` column agrees with JavaScript.
 - FP-01: The checkout fingerprint (`v2`) covers the customer ID, delivery country and currency, product IDs and quantities, source and resolved prices, the exact rate text and direction, applied coupons and every per-line discount, ignored outcomes, VAT and shipping policy, the whole breakdown and a pricing algorithm version. It excludes email, display names, the FX provider name and FX timestamps. Any change that alters what the same inputs cost bumps the pricing algorithm version; any incompatible format change bumps the fingerprint version.
 - FX-01: Rates keep every digit from the provider's JSON text through unconstrained PostgreSQL `numeric` columns (`exchange_rates.rate`, `order_items.exchange_rate`) and back. Up to 64 significant digits are accepted; longer rates are refused, never rounded.
-- FXC-01: After a failed, timed-out, invalid or stale-observation refresh, the process skips the provider for a cooldown (`FX_FAILURE_COOLDOWN_SECONDS`, default 60, 0 disables) per provider and pair. During the cooldown an acceptable cached rate is used, otherwise `FX_UNAVAILABLE`; timestamps are never extended and there is no simulated fallback. A successful refresh clears it. It is process-local, not shared state; correctness never depends on it.
+- FXC-01: After a failed, timed-out, invalid or stale-observation refresh, the process skips the provider for a cooldown (`FX_FAILURE_COOLDOWN_SECONDS`, default 60, 0 disables) per provider and pair. During the cooldown an acceptable cached rate is used, otherwise `FX_UNAVAILABLE`; timestamps are never extended and there is no simulated fallback. A successful refresh clears it. It is process-local, not shared state; correctness never depends on it. Accepted by the lead.
 - OBS-01: Trace export is opt-in through `TRACE_EXPORTER` (`none` default, `axiom`) and independent of `NODE_ENV`. Production builds run with `NODE_ENV=production` and no credentials. `TRACE_EXPORTER=axiom` without `AXIOM_TOKEN` stops startup with a message naming the variable. `AXIOM_TRACES_URL` overrides the endpoint. W3C trace context propagates without Baggage.
-- DEP-01: The tested ORM is `drizzle-orm` and `drizzle-kit` `1.0.0-rc.5-ab785fc`, pinned exactly in every manifest. The earlier `^1.0.0-rc.6` range resolved to this build because, in semver, its alphanumeric prerelease identifier `5-ab785fc` sorts above the numeric `6`. Moving to `1.0.0-rc.6` or later is a separate, approved upgrade.
+- DEP-01: The tested ORM is `drizzle-orm` and `drizzle-kit` `1.0.0-rc.5-ab785fc`, pinned exactly in every manifest. The earlier `^1.0.0-rc.6` range resolved to this build because, in semver, its alphanumeric prerelease identifier `5-ab785fc` sorts above the numeric `6`. The lead confirmed this pin; there is no upgrade.
 - QA-01: Automated testing is risk-based. Concurrency is verified against real PostgreSQL. There is no arbitrary global coverage target.
 - QA-02: End-to-end tests use Playwright with Chromium in desktop and mobile configurations.
 - ARC-01: The production architecture stays vendor-neutral. Axiom is one optional OTLP destination, not a dependency.
 - DOC-01: Documentation stays concise. AI usage is documented through representative examples, not an exhaustive log.
+
+## 16. Orders, payments and expiration (Prompt 006)
+
+Design and rationale: `docs/adr/0009-orders-and-payments.md`.
+
+- ORD-01: `POST /orders` takes the preview request plus the preview's `fingerprint`. The order is recalculated with the same code as the preview; a different fingerprint is refused with 409 `CHECKOUT_CHANGED`, and the customer previews and confirms again. The order snapshot (customer name and email, country, currency, VAT rate, lines, conversion, per-line coupon discounts, totals) is immutable. The deadline is the database's creation time + 10 minutes. No stock or coupon is reserved.
+- ORD-02: Creation and its `order.expire` job (start after the deadline, singleton per order) commit together.
+- ORD-03: `POST /orders/:id/payments`, with an optional simulation instruction `simulate: "success" | "decline"` (default success), locks the order, the customer, then the products in id order. In one transaction it checks the status, then the deadline against `clock_timestamp()` once every lock is held, revalidates stock and coupon redemption, deducts stock, redeems the order's coupons, records the succeeded attempt, confirms the order, increments `completedOrdersCount` and creates a pending `order_confirmation` notification.
+- ORD-04: Business rejections (`ORDER_NOT_PAYABLE`, `ORDER_EXPIRED`, `INSUFFICIENT_STOCK`, `COUPON_ALREADY_REDEEMED`) record no attempt and change nothing. A simulated decline is a recorded failed attempt (201, `status: "failed"`) and leaves the order payable until its original deadline. An expired coupon is honoured; a coupon the customer has redeemed since is grounds to reject.
+- ORD-05: Expiration: each order's delayed job, plus a sweep every minute (batches of `EXPIRATION_SWEEP_BATCH_SIZE`, default 100) for lost or delayed jobs. Both run one guarded statement that expires only pending orders past their deadline, skips rows a payment holds, and counts each as abandoned once. Reads show `expired` once the deadline has passed, before the worker records it; payment is refused from the deadline on.
+- ORD-06: Idempotency: an `Idempotency-Key` header (1–255 visible ASCII characters) is required on order creation and payment. Keys are scoped per operation; the request hash is SHA-256 of the normalized request with sorted keys (normalized email, consolidated items, normalized coupon codes and fingerprint for creation; order id and effective simulation for payment). The same key and request replay the stored status and body (`Idempotent-Replayed: true`), including business rejections; a different request is 409 `IDEMPOTENCY_KEY_REUSED`. 5xx outcomes are not stored, so they can be retried. A concurrent request with the same key waits for the first and replays it.
+- ORD-07: `GET /orders/:id` returns the order with lines, discounts, totals and payment attempts. Anyone with the order id can read it; acceptable only for the local assessment.
+- ORD-08: Confirmation notifications are created pending; their delivery job and worker belong to the notification prompt.
 
 The optional extensions increase scope and testing requirements. Prioritize assessment-required flows; changes to approved scope require lead approval. No real credentials or real customer data are needed for the local demonstration. This document does not authorize implementation beyond a separately approved numbered prompt.

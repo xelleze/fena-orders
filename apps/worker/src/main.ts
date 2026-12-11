@@ -1,6 +1,6 @@
 import { createLogger, createSpanProcessors, registerTracing } from "@orders/telemetry";
 import { parseWorkerEnv } from "./env";
-import { handlers } from "./handlers";
+import { createHandlers } from "./handlers";
 import { startWorker } from "./worker";
 
 const SERVICE_NAME = "orders-worker";
@@ -45,7 +45,7 @@ try {
         applicationName: SERVICE_NAME,
         databasePoolMax: env.DATABASE_POOL_MAX ?? DEFAULT_DATABASE_POOL_MAX,
         queuePoolMax: env.QUEUE_POOL_MAX ?? DEFAULT_QUEUE_POOL_MAX,
-        handlers,
+        handlers: createHandlers({ sweepBatchSize: env.EXPIRATION_SWEEP_BATCH_SIZE }),
         logger,
         shutdownTimeoutMs: SHUTDOWN_TIMEOUT_MS,
     });

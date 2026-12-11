@@ -8,6 +8,10 @@
         ".": {
             "types": "./src/worker.ts",
             "import": "./src/worker.ts"
+        },
+        "./handlers": {
+            "types": "./src/handlers/index.ts",
+            "import": "./src/handlers/index.ts"
         }
     },
     "scripts": {
